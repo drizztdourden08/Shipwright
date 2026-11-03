@@ -42,6 +42,12 @@
             libGL.dev
             bzip2
 
+            # Archipelia: TLS and compression for the Archipelago client
+            openssl
+            openssl.dev
+            zlib
+            zlib.dev
+
             # X11 libraries
             libx11
 
