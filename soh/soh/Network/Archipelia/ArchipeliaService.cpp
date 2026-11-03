@@ -5,6 +5,7 @@
 #include <ship/window/Window.h>
 
 #include "soh/Network/Archipelia/Archipelago/ApClient.h"
+#include "soh/Network/Archipelia/Lobby/LobbyMode.h"
 #include "soh/Network/Archipelia/Options/ApCVars.h"
 
 namespace Archipelia {
@@ -26,6 +27,9 @@ ArchipeliaService& ArchipeliaService::GetInstance() {
 }
 
 Status ArchipeliaService::GetStatus() const {
+    if (mMode == ConnectionMode::Lobby) {
+        return Lobby::LobbyMode::GetStatus();
+    }
     if (mMode != ConnectionMode::Server) {
         return mStatus;
     }
@@ -61,12 +65,14 @@ void ArchipeliaService::Connect() {
     if (mMode == ConnectionMode::Server) {
         ApClient::GetInstance().Connect(GetAddress(), GetSlotName(), GetPassword());
     }
-    // Lobby mode: networking is not implemented yet.
+    // Lobby mode needs a lobby code and a YAML, which the menu passes to Lobby::LobbyMode::Start.
 }
 
 void ArchipeliaService::Disconnect() {
     if (mMode == ConnectionMode::Server) {
         ApClient::GetInstance().Disconnect();
+    } else {
+        Lobby::LobbyMode::Leave();
     }
 }
 

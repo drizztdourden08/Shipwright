@@ -2,6 +2,7 @@
 
 #include "soh/Network/Archipelia/ArchipeliaService.h"
 #include "soh/Network/Archipelia/Gui/ApServerPanel.h"
+#include "soh/Network/Archipelia/Gui/LobbyPanel.h"
 #include "soh/Network/Archipelia/Gui/OptionsPanel.h"
 #include "soh/SohGui/SohMenu.h"
 #include "soh/cvar_prefixes.h"
@@ -32,13 +33,13 @@ void AddArchipeliaMenu(SohGui::SohMenu& menu) {
         })
         .Options(UIWidgets::ComboboxOptions().ComboMap(sModeLabels));
 
-    // Server mode: the connection panel. Lobby mode: a placeholder until the lobby join exists.
+    // Server mode: the Archipelago connection panel. Lobby mode: join an Archipelia lobby.
     menu.AddWidget(path, "Connection", WIDGET_CUSTOM)
         .CustomFunction([](WidgetInfo& info) {
             if (ArchipeliaService::GetInstance().GetMode() == ConnectionMode::Server) {
                 DrawServerPanel();
             } else {
-                DrawLobbyPlaceholder();
+                DrawLobbyPanel();
             }
         })
         .HideInSearch(true);
