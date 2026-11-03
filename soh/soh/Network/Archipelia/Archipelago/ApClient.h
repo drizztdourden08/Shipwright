@@ -32,6 +32,7 @@ class ApClient {
 
     // Registers the game callbacks (see ApBridgeCallbacks). Call once at init; replaces the previous set.
     void SetBridge(const ApBridgeCallbacks& bridge);
+    const ApBridgeCallbacks& GetBridge() const { return mBridge; } // Archipelia autotest: Autotest/ wraps a callback
 
     // Starts a connection. uri is "host:port", "ws://host:port" or "wss://host:port" (a bare host tries wss, then ws).
     // Replaces a running connection. Returns false when the arguments are unusable or when called from inside a

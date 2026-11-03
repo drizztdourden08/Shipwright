@@ -1,0 +1,366 @@
+// Archipelia autotest: entry point and driver (docs/archipelia/AUTOTEST.md, "Flow inside SoH").
+//
+// Registered with RegisterShipInitFunc, so it runs once at boot (ShipInit::InitAll, before the first game state).
+// Without ARCHIPELIA_AUTOTEST it returns at once and nothing else in Autotest/ runs.
+//
+// Flow:
+//   boot   CVars for this process only: BootSequence = File Select (CustomLogoTitle.cpp skips the logos and the title
+//          and goes straight to FileChoose_Init), Volume.Master = 0, DebugEnabled = 0 (no debug save / map select
+//          for file 1). First frame: windowed, at most 640x480. The CVars are never saved by this code; other code
+//          that saves CVars writes them to the run folder's shipofharkinian.json, which the harness owns.
+//   join   first frame: OptionsState preset + values, slot name, then LobbyMode::Start (lobby) or
+//          ArchipeliaService Server mode + Connect (server).
+//   file   AutotestFileSelect.cpp, as soon as File Select's main menu is idle and the AP snapshot is ready.
+//   report every frame the stage is recomputed; the result file is written on every stage change and once per second
+//          (SaveManager::WriteFileSafely: temp file + rename). The command file is polled once per second.
+//   end    "quit" -> stage done; any failure or the timeout -> stage failed. Both write the result, then close the
+//          window (the normal exit path, DeinitOTR). Nothing saves the game file on the way out.
+#include "Autotest.h"
+
+#include <chrono>
+#include <cstdlib>
+#include <ctime>
+
+#include <libultraship/bridge/consolevariablebridge.h>
+#include <ship/Context.h>
+#include <ship/window/Window.h>
+#include <spdlog/spdlog.h>
+
+#include "soh/Enhancements/enhancementTypes.h"
+#include "soh/Enhancements/game-interactor/GameInteractor.h"
+#include "soh/Network/Archipelia/ArchipeliaService.h"
+#include "soh/Network/Archipelia/Archipelago/ApClient.h"
+#include "soh/Network/Archipelia/Archipelago/ApSave.h"
+#include "soh/Network/Archipelia/Gui/OptionsState.h"
+#include "soh/Network/Archipelia/Lobby/LobbyMode.h"
+#include "soh/SaveManager.h"
+#include "soh/ShipInit.hpp"
+#include "soh/cvar_prefixes.h"
+
+namespace Archipelia::Autotest {
+
+namespace {
+
+using Clock = std::chrono::steady_clock;
+namespace LobbyMode = Lobby::LobbyMode;
+
+constexpr const char* kEnvVar = "ARCHIPELIA_AUTOTEST";
+constexpr uint32_t kMaxWidth = 640;
+constexpr uint32_t kMaxHeight = 480;
+constexpr int kBadCommandReads = 3; // a command file that does not parse this often in a row is dropped
+
+bool sActive = false;
+bool sConfigOk = false;
+Config sConfig;
+
+std::string sStage = "booting";
+std::string sError;
+bool sFinal = false;       // stage is failed or done
+bool sDirty = true;        // write the result this frame
+bool sFirstFrame = true;
+bool sJoinStarted = false;
+bool sClosing = false;
+int sBadCommands = 0;
+Clock::time_point sStart;
+Clock::time_point sLastTick;
+
+std::filesystem::path ConfigPathFromEnv() {
+#ifdef _WIN32
+    const wchar_t* value = _wgetenv(L"ARCHIPELIA_AUTOTEST");
+    return value == nullptr ? std::filesystem::path() : std::filesystem::path(value);
+#else
+    const char* value = std::getenv(kEnvVar);
+    return value == nullptr ? std::filesystem::path() : Utf8Path(value);
+#endif
+}
+
+std::string UtcNow() {
+    const std::time_t now = std::time(nullptr);
+    std::tm utc{};
+#ifdef _WIN32
+    gmtime_s(&utc, &now);
+#else
+    gmtime_r(&now, &utc);
+#endif
+    char text[32];
+    std::strftime(text, sizeof(text), "%Y-%m-%dT%H:%M:%SZ", &utc);
+    return text;
+}
+
+void SetStage(const std::string& stage) {
+    if (stage != sStage) {
+        SPDLOG_INFO("[Archipelia] autotest: stage {} -> {}", sStage, stage);
+        sStage = stage;
+        sDirty = true;
+    }
+}
+
+void Finish(const std::string& stage, const std::string& error) {
+    if (sFinal) {
+        return;
+    }
+    if (!error.empty()) {
+        SPDLOG_ERROR("[Archipelia] autotest failed: {}", error);
+    }
+    sError = error;
+    SetStage(stage);
+    sFinal = true;
+    sDirty = true;
+}
+
+void Fail(const std::string& error) {
+    Finish("failed", error);
+}
+
+// ---- Boot -----------------------------------------------------------------------------------------------------------
+
+void ApplyBootCVars() {
+    CVarSetInteger(CVAR_SETTING("BootSequence"), BOOTSEQUENCE_FILESELECT);
+    ShipInit::Init(CVAR_SETTING("BootSequence")); // registers OnZTitleUpdateSkipToFileSelect
+    CVarSetInteger(CVAR_SETTING("Volume.Master"), 0);
+    ShipInit::Init(CVAR_SETTING("Volume.Master")); // AudioSettings refreshes its cached master volume
+    CVarSetInteger(CVAR_DEVELOPER_TOOLS("DebugEnabled"), 0); // read live by Ship_QuestDebugEnabled
+}
+
+void ShrinkWindow() {
+    auto window = Ship::Context::GetRawInstance()->GetWindow();
+    if (window == nullptr) {
+        return;
+    }
+    if (window->IsFullscreen()) {
+        window->SetFullscreen(false);
+    }
+    if (window->GetWidth() > kMaxWidth || window->GetHeight() > kMaxHeight) {
+        window->SetCurrentDimensions(kMaxWidth, kMaxHeight);
+    }
+}
+
+// ---- Join -----------------------------------------------------------------------------------------------------------
+
+void Join() {
+    sJoinStarted = true;
+    OptionsState& options = OptionsState::Instance();
+    options.EnsureLoaded();
+    if (!options.Ready()) {
+        Fail("the option schema did not load: " + options.LoadError());
+        return;
+    }
+    std::string message;
+    if (!sConfig.preset.empty() && !options.ApplyPreset(sConfig.preset, message)) {
+        Fail(message);
+        return;
+    }
+    for (const auto& entry : sConfig.values.items()) {
+        std::string error;
+        if (!options.SetValue(entry.key(), entry.value(), error)) {
+            Fail("option " + entry.key() + ": " + error);
+            return;
+        }
+    }
+    options.SetSlotName(sConfig.slot);
+
+    ArchipeliaService& service = ArchipeliaService::GetInstance();
+    if (sConfig.mode == "server") {
+        service.SetMode(ConnectionMode::Server);
+        service.SetAddress(sConfig.serverAddress);
+        service.SetSlotName(sConfig.slot);
+        service.SetPassword(sConfig.serverPassword);
+        service.Connect();
+        SPDLOG_INFO("[Archipelia] autotest: connecting to {} as {}", sConfig.serverAddress, sConfig.slot);
+        return;
+    }
+    service.SetMode(ConnectionMode::Lobby);
+    const PlayerYamlResult& yaml = options.Preview();
+    if (!yaml.ok) {
+        Fail("the player YAML is not valid: " + yaml.ErrorText());
+        return;
+    }
+    if (!LobbyMode::Start(sConfig.lobbyAddress, sConfig.lobbyCode, sConfig.slot, yaml.text, sConfig.displayName)) {
+        Fail("the lobby join was refused: " + LobbyMode::LastError());
+        return;
+    }
+    SPDLOG_INFO("[Archipelia] autotest: joining lobby {} on {} as {}", sConfig.lobbyCode, sConfig.lobbyAddress,
+                sConfig.slot);
+}
+
+// ---- Stage ----------------------------------------------------------------------------------------------------------
+
+std::string FailureText() {
+    if (!FileError().empty()) {
+        return FileError();
+    }
+    if (ArchipeliaService::GetInstance().GetStatus() != Status::Failed) {
+        return std::string();
+    }
+    std::string reason = sConfig.mode == "lobby" ? LobbyMode::LastError() : std::string();
+    if (reason.empty()) {
+        reason = ApClient::GetInstance().GetError();
+    }
+    return reason.empty() ? std::string("the connection failed") : reason;
+}
+
+std::string CurrentStage() {
+    if (sStage == "in-game" || (ApSave::IsBound() && GameInteractor::IsSaveLoaded())) {
+        return "in-game";
+    }
+    if (FileCreated()) {
+        return "seed-ready";
+    }
+    if (!sJoinStarted) {
+        return "booting";
+    }
+    const ApClient& client = ApClient::GetInstance();
+    if (client.IsSlotConnected()) {
+        return "connected";
+    }
+    if (client.GetState() == ApState::Connecting) {
+        return "room-connecting";
+    }
+    if (sConfig.mode != "lobby") {
+        return "joining";
+    }
+    switch (LobbyMode::State().phase) {
+        case Lobby::LobbyPhase::Pending:
+            return "lobby-pending";
+        case Lobby::LobbyPhase::Ready:
+            return "lobby-ready";
+        case Lobby::LobbyPhase::Started:
+            return "room-connecting";
+        default:
+            return "joining";
+    }
+}
+
+void UpdateStage() {
+    if (sFinal) {
+        return;
+    }
+    const std::string failure = FailureText();
+    if (!failure.empty()) {
+        Fail(failure);
+        return;
+    }
+    SetStage(CurrentStage());
+}
+
+// ---- Files ----------------------------------------------------------------------------------------------------------
+
+void WriteResult() {
+    if (sConfig.resultPath.empty()) {
+        return;
+    }
+    Json result = Json::object();
+    result["stage"] = sStage;
+    const Json body = BuildResult(sConfig); // named: items() of a temporary would dangle
+    for (const auto& entry : body.items()) {
+        result[entry.key()] = entry.value();
+    }
+    result["error"] = sError.empty() ? Json(nullptr) : Json(sError);
+    result["time"] = UtcNow();
+    SaveManager::WriteFileSafely(sConfig.resultPath, result.dump(2)); // logs and keeps the old file on failure
+}
+
+void PollCommand() {
+    std::error_code ec;
+    if (sConfig.commandPath.empty() || !std::filesystem::exists(sConfig.commandPath, ec)) {
+        return;
+    }
+    std::string text;
+    if (!ReadTextFile(sConfig.commandPath, &text)) {
+        return;
+    }
+    const Json command = Json::parse(text, nullptr, false);
+    if (command.is_discarded() || !command.is_object()) {
+        if (++sBadCommands >= kBadCommandReads) {
+            SPDLOG_WARN("[Archipelia] autotest: dropping a command file that is not a JSON object");
+            sBadCommands = 0;
+            std::filesystem::remove(sConfig.commandPath, ec);
+        }
+        return; // maybe still being written: try again next second
+    }
+    sBadCommands = 0;
+    const std::string name = command.value("cmd", std::string());
+    if (name == "quit") {
+        SPDLOG_INFO("[Archipelia] autotest: quit requested");
+        Finish("done", sError);
+    } else if (name == "say") {
+        const std::string line = command.value("text", std::string());
+        if (!ApClient::GetInstance().Say(line)) {
+            SPDLOG_WARN("[Archipelia] autotest: say failed (slot not connected)");
+        }
+    } else {
+        SPDLOG_WARN("[Archipelia] autotest: unknown command \"{}\"", name);
+    }
+    std::filesystem::remove(sConfig.commandPath, ec);
+}
+
+void CloseGame() {
+    sClosing = true;
+    SPDLOG_INFO("[Archipelia] autotest: closing ({})", sStage);
+    Ship::Context::GetRawInstance()->GetWindow()->Close();
+}
+
+// ---- Frame ----------------------------------------------------------------------------------------------------------
+
+void OnFrame() {
+    if (sClosing) {
+        return;
+    }
+    const Clock::time_point now = Clock::now();
+    if (sFirstFrame) {
+        sFirstFrame = false;
+        sLastTick = now;
+        ShrinkWindow();
+        if (sConfigOk) {
+            Join();
+        }
+    }
+    InstallReceivedTap();
+    UpdateStage();
+
+    const bool tick = now - sLastTick >= std::chrono::seconds(1);
+    if (tick) {
+        sLastTick = now;
+        if (!sFinal) {
+            PollCommand();
+        }
+        if (!sFinal && now - sStart >= std::chrono::seconds(sConfig.timeoutSeconds)) {
+            Fail("timeout after " + std::to_string(sConfig.timeoutSeconds) + " s in stage " + sStage);
+        }
+    }
+    if (tick || sDirty) {
+        sDirty = false;
+        WriteResult();
+    }
+    if (sFinal) {
+        CloseGame();
+    }
+}
+
+void InitAutotest() {
+    const std::filesystem::path configPath = ConfigPathFromEnv();
+    if (configPath.empty() || sActive) {
+        return;
+    }
+    sActive = true;
+    sStart = Clock::now();
+    SPDLOG_INFO("[Archipelia] autotest: {} = {}", kEnvVar, PathText(configPath));
+
+    std::string error;
+    sConfigOk = LoadConfig(configPath, &sConfig, &error);
+    if (!sConfigOk) {
+        // Reported in the result file when resultPath was readable; the first frame then closes the game.
+        Fail(error);
+    }
+    ApplyBootCVars();
+    if (sConfigOk) {
+        InstallFileSelect(sConfig.saveSlot);
+    }
+    GameInteractor::Instance->RegisterGameHook<GameInteractor::OnGameFrameUpdate>(OnFrame);
+}
+
+RegisterShipInitFunc sInitFunc(InitAutotest);
+
+} // namespace
+
+} // namespace Archipelia::Autotest
