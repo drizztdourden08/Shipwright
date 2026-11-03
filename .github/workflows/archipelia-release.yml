@@ -55,9 +55,50 @@ jobs:
         path: soh.o2r
         retention-days: 3
 
+  build-apworld:
+    # Builds oot_soh.apworld from the pinned community source (tools/apworld/apworld.lock.json), reproducibly, and
+    # attests it (GitHub artifact attestation, signed through Sigstore). The apworld and its bundle go into both game
+    # packages (archipelia/ next to the game, installed by Archipelia.cmake) and into the release. The lobby checks the
+    # bundle against the sha256 of the apworld, see tools/apworld/README.md.
+    if: github.repository == 'drizztdourden08/archipelia-soh'
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+    - name: Git Checkout
+      uses: actions/checkout@v7
+    - name: Set up Node
+      uses: actions/setup-node@v7
+      with:
+        node-version: 24
+    - name: Build oot_soh.apworld
+      run: node tools/apworld/build-apworld.mjs --out build/archipelia-apworld
+    - name: Attest oot_soh.apworld
+      id: attest
+      uses: actions/attest-build-provenance@v3
+      with:
+        subject-path: build/archipelia-apworld/oot_soh.apworld
+    - name: Save the Sigstore bundle
+      env:
+        BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+      run: |
+        cp "$BUNDLE" build/archipelia-apworld/oot_soh.apworld.sigstore.json
+        sha256sum build/archipelia-apworld/oot_soh.apworld
+        ls -l build/archipelia-apworld
+    - name: Upload apworld
+      uses: actions/upload-artifact@v7
+      with:
+        name: oot-soh-apworld
+        path: |
+          build/archipelia-apworld/oot_soh.apworld
+          build/archipelia-apworld/oot_soh.apworld.sigstore.json
+        retention-days: 3
+
   build-linux:
     if: github.repository == 'drizztdourden08/archipelia-soh'
-    needs: generate-soh-otr
+    needs: [generate-soh-otr, build-apworld]
     runs-on: ubuntu-22.04
     steps:
     - name: Git Checkout
@@ -129,6 +170,11 @@ jobs:
       with:
         name: soh.o2r
         path: build-cmake/soh
+    - name: Download oot_soh.apworld
+      uses: actions/download-artifact@v8
+      with:
+        name: oot-soh-apworld
+        path: build/archipelia-apworld
     - name: Build SoH
       run: |
         cmake --no-warn-unused-cli -H. -Bbuild-cmake -GNinja -DCMAKE_BUILD_TYPE:STRING=Release -DBUILD_REMOTE_CONTROL=1
@@ -153,7 +199,7 @@ jobs:
 
   build-windows:
     if: github.repository == 'drizztdourden08/archipelia-soh'
-    needs: generate-soh-otr
+    needs: [generate-soh-otr, build-apworld]
     runs-on: windows-latest
     steps:
     - name: Install dependencies
@@ -192,6 +238,11 @@ jobs:
       with:
         name: soh.o2r
         path: build-windows/soh
+    - name: Download oot_soh.apworld
+      uses: actions/download-artifact@v8
+      with:
+        name: oot-soh-apworld
+        path: build/archipelia-apworld
     - name: Build SoH
       env:
         VCPKG_ROOT: ${{github.workspace}}/vcpkg
@@ -234,6 +285,11 @@ jobs:
       with:
         name: soh-windows
         path: release
+    - name: Download oot_soh.apworld and its Sigstore bundle
+      uses: actions/download-artifact@v8
+      with:
+        name: oot-soh-apworld
+        path: apworld
     - name: Name release files
       run: |
         mv release/soh.appimage "release/archipelia-soh-linux-x64-${GITHUB_REF_NAME}.appimage"
@@ -249,6 +305,7 @@ jobs:
         GH_TOKEN: ${{ github.token }}
       run: |
         gh release create "$GITHUB_REF_NAME" release/* \
+          apworld/oot_soh.apworld apworld/oot_soh.apworld.sigstore.json \
           --repo "$GITHUB_REPOSITORY" \
           --title "$GITHUB_REF_NAME" \
           --generate-notes \

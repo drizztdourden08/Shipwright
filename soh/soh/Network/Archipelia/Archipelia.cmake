@@ -104,4 +104,27 @@ if(NOT CMAKE_SYSTEM_NAME MATCHES "NintendoSwitch|CafeOS")
         COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:${PROJECT_NAME}>/archipelia
         COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ARCHIPELIA_SCHEMA} $<TARGET_FILE_DIR:${PROJECT_NAME}>/archipelia
     )
+
+    # oot_soh.apworld (built from the pinned community source by tools/apworld/build-apworld.mjs) and its Sigstore
+    # bundle oot_soh.apworld.sigstore.json (written by the release workflow's attestation step). The client sends both
+    # to a lobby in `hello`, see tools/apworld/README.md. They are optional: each file is installed and copied only
+    # when it exists in ARCHIPELIA_APWORLD_DIR as CMake configures, so a build without them still works (re-run CMake
+    # after building the apworld).
+    set(ARCHIPELIA_APWORLD_DIR ${CMAKE_SOURCE_DIR}/build/archipelia-apworld CACHE PATH
+        "Folder with oot_soh.apworld and oot_soh.apworld.sigstore.json, installed into archipelia/ when present")
+    set(ARCHIPELIA_APWORLD_FILES)
+    foreach(apworld_file oot_soh.apworld oot_soh.apworld.sigstore.json)
+        if(EXISTS ${ARCHIPELIA_APWORLD_DIR}/${apworld_file})
+            list(APPEND ARCHIPELIA_APWORLD_FILES ${ARCHIPELIA_APWORLD_DIR}/${apworld_file})
+        else()
+            message(STATUS "Archipelia: ${apworld_file} not found in ${ARCHIPELIA_APWORLD_DIR}, not installed")
+        endif()
+    endforeach()
+    if(ARCHIPELIA_APWORLD_FILES)
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${ARCHIPELIA_APWORLD_FILES})
+        install(FILES ${ARCHIPELIA_APWORLD_FILES} DESTINATION ${ARCHIPELIA_DATA_DEST} COMPONENT ship)
+        add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ARCHIPELIA_APWORLD_FILES} $<TARGET_FILE_DIR:${PROJECT_NAME}>/archipelia
+        )
+    endif()
 endif()
