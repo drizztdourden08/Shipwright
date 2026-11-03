@@ -1,0 +1,25 @@
+name: Sets
+description: Sets and lists
+game: Golden Test Game
+Golden Test Game:
+  progression_balancing: 50
+  accessibility: full
+  death_link: false
+  shop_shuffle: "off"
+  capacity_mode: 0
+  dungeon_count: 8
+  heat_offset: 0
+  seed_text: ""
+  flavor_text: plain words
+  quirky_choice: "yes"
+  extra_data: {}
+  tricks_in_logic:
+    - Plain Trick
+    - "Hammer: Jump"
+    - "Say \"hi\""
+    - "yes"
+    - "1st Trick"
+    - "café"
+  route: []
+  hidden_items:
+    - Key

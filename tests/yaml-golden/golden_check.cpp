@@ -212,7 +212,7 @@ int main(int argc, char** argv) {
     }
     CheckRefusals(report, schema);
     CheckSchemaErrors(report);
-    report.Expect(schema.Groups().size() == 2 && schema.Presets().size() == 2, "groups and presets of the meta file");
+    report.Expect(schema.Groups().size() == 3 && schema.Presets().size() == 2, "groups and presets of the meta file");
     std::cout << (report.failures == 0 ? "OK" : "FAILED") << ": " << fixtures.size() << " fixtures, " << report.failures
               << " failure(s)\n";
     return report.failures == 0 ? 0 : 1;

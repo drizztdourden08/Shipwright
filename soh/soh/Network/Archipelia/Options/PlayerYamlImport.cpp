@@ -187,7 +187,7 @@ ParsedPlayerYaml ParsePlayerYaml(const std::string& text, const OptionSchema& sc
     if (!ReadHeader(doc, schema, result)) {
         return result;
     }
-    const Json* section = JsonField(doc, result.game);
+    const Json* section = JsonField(doc, result.game.c_str());
     if (section == nullptr) {
         Reject(result, "The player YAML has no section named \"" + result.game + "\".");
         return result;

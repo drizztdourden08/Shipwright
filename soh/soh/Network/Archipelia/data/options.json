@@ -1,0 +1,1991 @@
+[
+  {
+    "key": "closed_forest",
+    "type": "choice",
+    "displayName": "Closed Forest",
+    "description": "On - Kokiri Sword & Deku Shield are required to access the Deku Tree, and completing the Deku Tree is required to access the Lost Woods Bridge Exit.\nDeku Only - Kokiri boy no longer blocks the path to the Bridge but Mido still requires the Kokiri Sword and Deku Shield to access the tree.\nOff - Mido no longer blocks the path to the Deku Tree. Kokiri boy no longer blocks the path out of the forest.",
+    "default": "off",
+    "choices": [
+      {
+        "value": "on",
+        "id": 0
+      },
+      {
+        "value": "deku_only",
+        "id": 1
+      },
+      {
+        "value": "off",
+        "id": 2
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "kakariko_gate",
+    "type": "choice",
+    "displayName": "Kakariko Gate",
+    "description": "Closed - The gate will remain closed until Zelda's Letter is shown to the guard.\nOpen - The gate is always open. The Happy Mask Shop will open immediately after obtaining Zelda's Letter.",
+    "default": "open",
+    "choices": [
+      {
+        "value": "closed",
+        "id": 0
+      },
+      {
+        "value": "open",
+        "id": 1
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "door_of_time",
+    "type": "choice",
+    "displayName": "Door of Time",
+    "description": "Closed - The Ocarina of Time, the Song of Time and all three Spiritual Stones are required to open the Door of Time.\nSong only - Play the Song of Time in front of the Door of Time to open it.\nOpen - The Door of Time is permanently open with no requirements.",
+    "default": "open",
+    "choices": [
+      {
+        "value": "closed",
+        "id": 0
+      },
+      {
+        "value": "song_only",
+        "id": 1
+      },
+      {
+        "value": "open",
+        "id": 2
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "zoras_fountain",
+    "type": "choice",
+    "displayName": "Zora's Domain",
+    "description": "Closed - King Zora obstructs the way to Zora's Fountain. Ruto's Letter must be shown as child Link in order to move him in both time periods.\nClosed as child - Ruto's Letter is only required to move King Zora as child Link. Zora's Fountain starts open as adult.\nOpen - King Zora has already mweeped out of the way in both time periods. Ruto's Letter is removed from the item pool.",
+    "default": "closed_as_child",
+    "choices": [
+      {
+        "value": "closed",
+        "id": 0
+      },
+      {
+        "value": "closed_as_child",
+        "id": 1
+      },
+      {
+        "value": "open",
+        "id": 2
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "sleeping_waterfall",
+    "type": "choice",
+    "displayName": "Sleeping Waterfall",
+    "description": "Closed:\nSleeping Waterfall obstructs the entrance to Zora's Domain. Zelda's Lullaby must be played in order to open it.\n\nOpen: \nSleeping Waterfall is always open. Link may always enter Zora's Domain and Zelda's Lullaby is not required to enter Zora's Domain.",
+    "default": "closed",
+    "choices": [
+      {
+        "value": "closed",
+        "id": 0
+      },
+      {
+        "value": "open",
+        "id": 1
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "jabu_jabu",
+    "type": "choice",
+    "displayName": "Jabu-Jabu",
+    "description": "Closed - A fish is required to open Jabu-Jabu's mouth.\nOpen - Jabu-Jabu's mouth opens without the need for a fish.",
+    "default": "closed",
+    "choices": [
+      {
+        "value": "closed",
+        "id": 0
+      },
+      {
+        "value": "open",
+        "id": 1
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "lock_overworld_doors",
+    "type": "toggle",
+    "displayName": "Lock Overworld Doors",
+    "description": "Adds locks to all wooden overworld doors, requiring specific small keys to open them.",
+    "default": false
+  },
+  {
+    "key": "enable_all_tricks",
+    "type": "toggle",
+    "displayName": "Enable All Tricks and Glitches",
+    "description": "Bypass the individual trick or glitch selections below and enable all of them.",
+    "default": false
+  },
+  {
+    "key": "tricks_in_logic",
+    "type": "set",
+    "displayName": "Tricks in Logic",
+    "description": "Define what tricks or glitches are considered in logic. For more information on what each trick does, check the Ship of Harkinian Randomizer -> Tricks/Glitches settings.\nTrick names: Visible Collision, Grottos Without Agony, Fewer Tunic Requirements, Rusted Switches, Flaming Chests, Damage Boost Simple, Hover Boost Simple, Bombchu Beehives, Blue Fire Mud Walls, Open Underwater Chest, KF Adult GS, LW Bridge, LW Mido Backflip, LW GS Bean, HC Storms GS, HF Big Poe Without Epona, Kak Man On Roof, Kak Tower GS, Kak Adult Windmill PoH, Kak Child Windmill PoH, Kak Rooftop GS, GY PoH, GY Child Dampe Race PoH, GY Shadow Fire Arrows, DMT Soil GS, DMT Bombable, DMT Hookshot Lower GS, DMT Hovers Lower GS, DMT Bean Lower GS, DMT JS Lower GS, DMT Climb Hovers, DMT Upper GS, GC Pot, GC Pot Strength, GC Rolling Strength, GC Leftmost, GC Grotto, GC Link Goron Dins, DMC Hover Bean PoH, DMC Bolero Jump, DMC Boulder JS, DMC Boulder Skip, ZR Lower, ZR Upper, ZR Hover, ZR Cucco, ZD King Zora Skip, ZD GS, ZF Great Fairy Without Explosives, LH Lab Wall GS, LH Lab Diving, LH Water Hookshot, Pass Guards With Nothing, GF Jump, GF Warrior With Difficult Weapon, GF Ledge Clip into GTG, HW Crossing, Lens HW, HW Reverse, Colossus GS, Deku B1 Skip, Deku B1 Bow Webs, Deku B1 Backflip Over Spiked Log, DC Scarecrow GS, DC Vines GS, DC Stairs With Bow, DC Slingshot Skip, DC Scrub Room, DC Jump, DC Hammer Floor, DC Dodongo Chu, Jabu Alcove Jump Dive, Jabu Boss Hover, Jabu Near Boss Ranged, Jabu Near Boss Explosives, Lens BotW, BotW Child Deadhand, BotW Basement, Forest First GS, Forest Outdoors East GS, Forest Vines, Forest Outdoors Ledge, Forest Doorframe, Forest Outside Backdoor, Forest Outdoors Hearts Boomerang, Fire Boss Door Jump, Fire SoT, Fire Strength, Fire Scarecrow, Fire Flame Maze, Water Longshot Torch, Water Cracked Wall Hovers, Water Cracked Wall, Water BK Region, Water North Basement Ledge Jump, Water BK Jump Dive, Water FW Central GS, Water Irons Central GS, Water Central Bow, Water Hookshot Falling Platform GS, Water Rang Falling Platform GS, Water River GS, Water Dragon Jump Dive, Water Adult Dragon, Water Child Dragon, Water Morpha Without Hookshot, Lens Shadow, Lens Shadow Platform, Lens Bongo, Shadow Umbrella Hover, Shadow Umbrella Clip, Shadow Umbrella GS, Shadow Freestanding Key, Shadow Statue, Shadow Bongo, Lens Spirit, Spirit Child Chu, Spirit Lobby GS, Spirit Lower Adult Switch, Spirit Lobby Jump, Spirit Platform Hookshot, Spirit Map Chest, Spirit Sun Chest, Spirit Wall, Ice Block GS, Lens GTG, GTG Without Hookshot, GTG Fake Wall, Lens Ganon, Ganon Spirit Trial Hookshot, Damage Boost, Ground Jump, Ground Jump Hard, Hookshot Extension, Bottom of the Well Navi Dive, Lost Wood Navi Dive",
+    "default": [],
+    "names": [
+      "Blue Fire Mud Walls",
+      "Bombchu Beehives",
+      "BotW Basement",
+      "BotW Child Deadhand",
+      "Bottom of the Well Navi Dive",
+      "Colossus GS",
+      "DC Dodongo Chu",
+      "DC Hammer Floor",
+      "DC Jump",
+      "DC Scarecrow GS",
+      "DC Scrub Room",
+      "DC Slingshot Skip",
+      "DC Stairs With Bow",
+      "DC Vines GS",
+      "DMC Bolero Jump",
+      "DMC Boulder JS",
+      "DMC Boulder Skip",
+      "DMC Hover Bean PoH",
+      "DMT Bean Lower GS",
+      "DMT Bombable",
+      "DMT Climb Hovers",
+      "DMT Hookshot Lower GS",
+      "DMT Hovers Lower GS",
+      "DMT JS Lower GS",
+      "DMT Soil GS",
+      "DMT Upper GS",
+      "Damage Boost",
+      "Damage Boost Simple",
+      "Deku B1 Backflip Over Spiked Log",
+      "Deku B1 Bow Webs",
+      "Deku B1 Skip",
+      "Fewer Tunic Requirements",
+      "Fire Boss Door Jump",
+      "Fire Flame Maze",
+      "Fire Scarecrow",
+      "Fire SoT",
+      "Fire Strength",
+      "Flaming Chests",
+      "Forest Doorframe",
+      "Forest First GS",
+      "Forest Outdoors East GS",
+      "Forest Outdoors Hearts Boomerang",
+      "Forest Outdoors Ledge",
+      "Forest Outside Backdoor",
+      "Forest Vines",
+      "GC Grotto",
+      "GC Leftmost",
+      "GC Link Goron Dins",
+      "GC Pot",
+      "GC Pot Strength",
+      "GC Rolling Strength",
+      "GF Jump",
+      "GF Ledge Clip into GTG",
+      "GF Warrior With Difficult Weapon",
+      "GTG Fake Wall",
+      "GTG Without Hookshot",
+      "GY Child Dampe Race PoH",
+      "GY PoH",
+      "GY Shadow Fire Arrows",
+      "Ganon Spirit Trial Hookshot",
+      "Grottos Without Agony",
+      "Ground Jump",
+      "Ground Jump Hard",
+      "HC Storms GS",
+      "HF Big Poe Without Epona",
+      "HW Crossing",
+      "HW Reverse",
+      "Hookshot Extension",
+      "Hover Boost Simple",
+      "Ice Block GS",
+      "Jabu Alcove Jump Dive",
+      "Jabu Boss Hover",
+      "Jabu Near Boss Explosives",
+      "Jabu Near Boss Ranged",
+      "KF Adult GS",
+      "Kak Adult Windmill PoH",
+      "Kak Child Windmill PoH",
+      "Kak Man On Roof",
+      "Kak Rooftop GS",
+      "Kak Tower GS",
+      "LH Lab Diving",
+      "LH Lab Wall GS",
+      "LH Water Hookshot",
+      "LW Bridge",
+      "LW GS Bean",
+      "LW Mido Backflip",
+      "Lens Bongo",
+      "Lens BotW",
+      "Lens GTG",
+      "Lens Ganon",
+      "Lens HW",
+      "Lens Shadow",
+      "Lens Shadow Platform",
+      "Lens Spirit",
+      "Lost Wood Navi Dive",
+      "Open Underwater Chest",
+      "Pass Guards With Nothing",
+      "Rusted Switches",
+      "Shadow Bongo",
+      "Shadow Freestanding Key",
+      "Shadow Statue",
+      "Shadow Umbrella Clip",
+      "Shadow Umbrella GS",
+      "Shadow Umbrella Hover",
+      "Spirit Child Chu",
+      "Spirit Lobby GS",
+      "Spirit Lobby Jump",
+      "Spirit Lower Adult Switch",
+      "Spirit Map Chest",
+      "Spirit Platform Hookshot",
+      "Spirit Sun Chest",
+      "Spirit Wall",
+      "Visible Collision",
+      "Water Adult Dragon",
+      "Water BK Jump Dive",
+      "Water BK Region",
+      "Water Central Bow",
+      "Water Child Dragon",
+      "Water Cracked Wall",
+      "Water Cracked Wall Hovers",
+      "Water Dragon Jump Dive",
+      "Water FW Central GS",
+      "Water Hookshot Falling Platform GS",
+      "Water Irons Central GS",
+      "Water Longshot Torch",
+      "Water Morpha Without Hookshot",
+      "Water North Basement Ledge Jump",
+      "Water Rang Falling Platform GS",
+      "Water River GS",
+      "ZD GS",
+      "ZD King Zora Skip",
+      "ZF Great Fairy Without Explosives",
+      "ZR Cucco",
+      "ZR Hover",
+      "ZR Lower",
+      "ZR Upper"
+    ]
+  },
+  {
+    "key": "starting_age",
+    "type": "choice",
+    "displayName": "Starting Age",
+    "description": "Decide whether to start as child Link or adult Link.\nChild Link starts in Link's House in Kokiri Forest.\nAdult Link starts in the Temple of Time.\nCAUTION: When \"Closed Forest\" is set to \"On\" or \"Door of Time\" is set to closed with either \"Shuffle Dungeon Rewards\" set to \"Off\" or \"Shuffle Ocarinas\" set to \"Off,\"\nthis option will be forced to child.",
+    "default": "child",
+    "choices": [
+      {
+        "value": "child",
+        "id": 0
+      },
+      {
+        "value": "adult",
+        "id": 1
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "starting_hearts",
+    "type": "range",
+    "displayName": "Starting Hearts Count",
+    "description": "Specify the number of starting hearts Link will have. Modifies how many Heart Containers and Heart Pieces are in the pool.",
+    "default": 3,
+    "range": {
+      "min": 1,
+      "max": 20
+    }
+  },
+  {
+    "key": "fortress_carpenters",
+    "type": "choice",
+    "displayName": "Fortress Carpenters",
+    "description": "Sets the state of the carpenters captured by Gerudo in Gerudo Fortress, and with it the number of guards that spawn.\nNormal - All 4 carpenters are required to be saved.\nFast - Only the bottom left carpenter requires rescuing.\nFree - The bridge is repaired from the start, and Nabooru cannot spawn.\nOnly Normal is compatible with the Gerudo Fortress Key Ring.",
+    "default": "fast",
+    "choices": [
+      {
+        "value": "normal",
+        "id": 0
+      },
+      {
+        "value": "fast",
+        "id": 1
+      },
+      {
+        "value": "free",
+        "id": 2
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "rainbow_bridge",
+    "type": "choice",
+    "displayName": "Rainbow Bridge",
+    "description": "Alters the requirements to open the bridge to Ganon's Castle.\nVanilla - Obtain the Shadow Medallion, Spirit Medallion and Light Arrows.\nAlways open - No requirements.\nStones - Obtain the specified amount of Spiritual Stones.\nMedallions - Obtain the specified amount of medallions.\nDungeon rewards - Obtain the specified total sum of Spiritual Stones or medallions.\nDungeons - Complete the specified amount of dungeons. Dungeons are considered complete after stepping in to the blue warp after the boss.\nTokens - Obtain the specified amount of Gold Skulltula Tokens.\nGreg - Find Greg the Green Rupee.",
+    "default": "greg",
+    "choices": [
+      {
+        "value": "vanilla",
+        "id": 0
+      },
+      {
+        "value": "always_open",
+        "id": 1
+      },
+      {
+        "value": "stones",
+        "id": 2
+      },
+      {
+        "value": "medallions",
+        "id": 3
+      },
+      {
+        "value": "dungeon_rewards",
+        "id": 4
+      },
+      {
+        "value": "dungeons",
+        "id": 5
+      },
+      {
+        "value": "tokens",
+        "id": 6
+      },
+      {
+        "value": "greg",
+        "id": 7
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "rainbow_bridge_stones_required",
+    "type": "range",
+    "displayName": "Rainbow Bridge Stones Required",
+    "description": "If Rainbow Bridge is set to Stones, this is how many Spiritual Stones are required to open it.\nIf the Greg Modifier is not set to Reward, the max will be 3.",
+    "default": 3,
+    "range": {
+      "min": 1,
+      "max": 4
+    }
+  },
+  {
+    "key": "rainbow_bridge_medallions_required",
+    "type": "range",
+    "displayName": "Rainbow Bridge Medallions Required",
+    "description": "If Rainbow Bridge is set to Medallions, this is how many medallions are required to open it.\nIf the Greg Modifier is not set to Reward, the max will be 6.",
+    "default": 6,
+    "range": {
+      "min": 1,
+      "max": 7
+    }
+  },
+  {
+    "key": "rainbow_bridge_dungeon_rewards_required",
+    "type": "range",
+    "displayName": "Rainbow Bridge Dungeon Rewards Required",
+    "description": "If Rainbow Bridge is set to Dungeon Rewards, this is how many dungeon rewards are required to open it.\nIf the Greg Modifier is not set to Reward, the max will be 9.",
+    "default": 9,
+    "range": {
+      "min": 1,
+      "max": 10
+    }
+  },
+  {
+    "key": "rainbow_bridge_dungeons_required",
+    "type": "range",
+    "displayName": "Rainbow Bridge Dungeons Required",
+    "description": "If Rainbow Bridge is set to Dungeons, this is how many completed dungeons are required to open it.\nIf the Greg Modifier is not set to Reward, the max will be 8.",
+    "default": 8,
+    "range": {
+      "min": 1,
+      "max": 9
+    }
+  },
+  {
+    "key": "rainbow_bridge_skull_tokens_required",
+    "type": "range",
+    "displayName": "Rainbow Bridge Skull Tokens Required",
+    "description": "If Rainbow Bridge is set to Tokens, this is how many Gold Skulltula Tokens are required to open it.",
+    "default": 50,
+    "range": {
+      "min": 1,
+      "max": 100
+    }
+  },
+  {
+    "key": "rainbow_bridge_greg_modifier",
+    "type": "choice",
+    "displayName": "Rainbow Bridge Greg Modifier",
+    "description": "If Rainbow Bridge is enabled, Greg will count toward the bridge requirement goal.\nOff - Greg won't count toward the bridge requirement.\nReward - Greg will count toward the bridge requirement and be considered in the logic.\nWildcard - Greg will count toward the bridge requirement but will not be considered in the logic.",
+    "default": "off",
+    "choices": [
+      {
+        "value": "off",
+        "id": 0
+      },
+      {
+        "value": "reward",
+        "id": 1
+      },
+      {
+        "value": "wildcard",
+        "id": 2
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "medallion_locked_trials",
+    "type": "toggle",
+    "displayName": "Medallion Locked Trials",
+    "description": "Doors to trials will be barred until their corresponding medallion is acquired.",
+    "default": false
+  },
+  {
+    "key": "ganons_trials",
+    "type": "choice",
+    "displayName": "Ganon's Trials",
+    "description": "Sets the number of Ganon's Trials required to dispel the barrier.\nSkip - No trials are required and the barrier is already dispelled.\nSet Number - Select a number of trials that will be required. The required trials will be chosen randomly.",
+    "default": "skip",
+    "choices": [
+      {
+        "value": "skip",
+        "id": 0
+      },
+      {
+        "value": "set_number",
+        "id": 1
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "ganons_trials_count",
+    "type": "range",
+    "displayName": "Ganon's Trials Count",
+    "description": "Sets how many of Ganon's Trials are required to dispel the barrier.",
+    "default": 6,
+    "range": {
+      "min": 0,
+      "max": 6
+    }
+  },
+  {
+    "key": "triforce_hunt",
+    "type": "toggle",
+    "displayName": "Triforce Hunt",
+    "description": "Pieces of the Triforce of Courage have been scattered across the world. Find them all to finish the game! \nIf this option is enabled, Ganon's Boss Key will not be shuffled and the Light Arrow Cutscene (LACS) will revert to its vanilla behavior.\nWhen the required amount of pieces has been found, the game will save and credits will roll.\nAfterward, you can load back into the game to receive Ganon's Boss Key if you desire to beat Ganon.",
+    "default": false
+  },
+  {
+    "key": "triforce_hunt_pieces_total",
+    "type": "range",
+    "displayName": "Triforce Hunt Pieces Total",
+    "description": "Specify an exact number of Triforce Pieces to add to the item pool. If the item pool is out of space, no more Triforce Pieces will be added.",
+    "default": 30,
+    "range": {
+      "min": 1,
+      "max": 100
+    }
+  },
+  {
+    "key": "triforce_hunt_pieces_required_percentage",
+    "type": "range",
+    "displayName": "Triforce Hunt Pieces Required Percentage",
+    "description": "The percentage of Triforce Pieces that will be required to complete the game.",
+    "default": 60,
+    "range": {
+      "min": 1,
+      "max": 100
+    }
+  },
+  {
+    "key": "shuffle_songs",
+    "type": "choice",
+    "displayName": "Shuffle Songs",
+    "description": "Shuffles songs into the item pool.\nOff - Songs will appear at their vanilla locations.\nSong Locations - Songs will only appear at locations that normally teach songs.\nDungeon rewards - Songs appear after beating a major dungeon boss.\n    The 4 remaining songs are located at:\n    - Zelda's Lullaby location\n    - Ice Cavern's Serenade of Water location\n    - Bottom of the Well Lens of Truth location\n    - Gerudo Training Ground Ice Arrows Location\nAnywhere - Songs can appear at any location.",
+    "default": "song_locations",
+    "choices": [
+      {
+        "value": "off",
+        "id": 0
+      },
+      {
+        "value": "song_locations",
+        "id": 1
+      },
+      {
+        "value": "dungeon_rewards",
+        "id": 2
+      },
+      {
+        "value": "anywhere",
+        "id": 3
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "shuffle_skull_tokens",
+    "type": "choice",
+    "displayName": "Shuffle Tokens",
+    "description": "Shuffles Gold Skulltula Tokens into the item pool. This means Gold Skulltulas can contain other items as well.\nOff - GS tokens will not be shuffled.\nDungeons - Only shuffle GS tokens that are within dungeons.\nOverworld - Only shuffle GS tokens that are outside of dungeons.\nAll Tokens - Shuffle all 100 GS tokens.",
+    "default": "off",
+    "choices": [
+      {
+        "value": "off",
+        "id": 0
+      },
+      {
+        "value": "dungeon",
+        "id": 1
+      },
+      {
+        "value": "overworld",
+        "id": 2
+      },
+      {
+        "value": "all",
+        "id": 3
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "skulls_sun_song",
+    "type": "toggle",
+    "displayName": "Night Skulltulas Expect Sun's Song",
+    "description": "All Gold Skulltulas that require nighttime to appear will only be expected to be collected after getting Sun's Song.",
+    "default": false
+  },
+  {
+    "key": "shuffle_freestanding_items",
+    "type": "choice",
+    "displayName": "Shuffle Freestanding Items",
+    "description": "Freestanding rupees & hearts are shuffled to random items. Freestanding heart pieces and small keys are already shuffled by default.\nOff - Freestanding rupees & hearts will not be shuffled.\nDungeons - Only freestanding rupees & hearts that are within dungeons will be shuffled.\nOverworld - Only freestanding rupees & hearts that are outside of dungeons will be shuffled.\nAll - Shuffle all freestanding rupees & hearts.",
+    "default": "off",
+    "choices": [
+      {
+        "value": "off",
+        "id": 0
+      },
+      {
+        "value": "dungeon",
+        "id": 1
+      },
+      {
+        "value": "overworld",
+        "id": 2
+      },
+      {
+        "value": "all",
+        "id": 3
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "shuffle_kokiri_sword",
+    "type": "toggle",
+    "displayName": "Shuffle Kokiri Sword",
+    "description": "Shuffles the Kokiri Sword into the item pool.\nThis will require the use of Deku Sticks until the Kokiri Sword is found.",
+    "default": false
+  },
+  {
+    "key": "shuffle_master_sword",
+    "type": "toggle",
+    "displayName": "Shuffle Master Sword",
+    "description": "Shuffles the Master Sword into the item pool.\nIf you haven't found the Master Sword before facing Ganon, you won't receive it during the fight.",
+    "default": false
+  },
+  {
+    "key": "shuffle_childs_wallet",
+    "type": "toggle",
+    "displayName": "Shuffle Child's Wallet",
+    "description": "Enabling this shuffles the Child's Wallet into the item pool.\nYou will not be able to carry any rupees until you find a wallet.",
+    "default": false
+  },
+  {
+    "key": "shuffle_tycoon_wallet",
+    "type": "toggle",
+    "displayName": "Shuffle Tycoon Wallet",
+    "description": "Enabling this adds an extra Progressive Wallet to the pool and adds a new 999 capacity tier after Giants Wallet.",
+    "default": false
+  },
+  {
+    "key": "shuffle_ocarinas",
+    "type": "toggle",
+    "displayName": "Shuffle Ocarinas",
+    "description": "Enabling this shuffles the Fairy Ocarina and the Ocarina of Time into the item pool.\nThis will require finding an Ocarina before being able to play songs.",
+    "default": false
+  },
+  {
+    "key": "shuffle_ocarina_buttons",
+    "type": "toggle",
+    "displayName": "Shuffle Ocarina Buttons",
+    "description": "Enabling this shuffles the Ocarina buttons into the item pool.\nThis will require finding the buttons before being able to use them in songs.",
+    "default": false
+  },
+  {
+    "key": "shuffle_swim",
+    "type": "toggle",
+    "displayName": "Shuffle Swim",
+    "description": "Shuffles the ability to Swim into the item pool.\nThe ability to swim has to be found as an item (you can still go underwater if you use the Iron Boots).\nIf you enter a water entrance without swim you will be respawned on land to prevent infinite death loops.\nIf you void out in Water Temple you will immediately be kicked out to prevent a softlock.",
+    "default": false
+  },
+  {
+    "key": "shuffle_weird_egg",
+    "type": "toggle",
+    "displayName": "Shuffle Weird Egg",
+    "description": "Shuffles the Weird Egg from Malon into the item pool. Enabling Skip Child Zelda disables this feature.\nThe Weird Egg is required to unlock several events:\n  - Zelda's Lullaby from Impa\n  - Saria's Song in Sacred Forest Meadow\n  - Epona's Song and chicken minigame at Lon Lon Ranch\n  - Zelda's Letter for Kakariko gate (if Kakariko Gate is set to Closed)\n  - Happy Mask Shop side quest",
+    "default": false
+  },
+  {
+    "key": "shuffle_gerudo_membership_card",
+    "type": "toggle",
+    "displayName": "Shuffle Gerudo Membership Card",
+    "description": "Shuffles the Gerudo Membership Card into the item pool.\nThe Gerudo Membership Card is required to enter the Gerudo Training Ground, opening the gate to Haunted Wasteland and the Horseback Archery minigame.",
+    "default": false
+  },
+  {
+    "key": "shuffle_fishing_pole",
+    "type": "toggle",
+    "displayName": "Shuffle Fishing Pole",
+    "description": "Shuffles the fishing pole into the item pool. The fishing pole is required to play the fishing pond minigame.",
+    "default": false
+  },
+  {
+    "key": "shuffle_deku_stick_bag",
+    "type": "toggle",
+    "displayName": "Shuffle Deku Stick Bag",
+    "description": "Shuffles the Deku Stick bag into the item pool. The Deku Stick bag is required to hold Deku Sticks.",
+    "default": false
+  },
+  {
+    "key": "shuffle_deku_nut_bag",
+    "type": "toggle",
+    "displayName": "Shuffle Deku Nut Bag",
+    "description": "Shuffles the Deku Nut bag into the item pool. The Deku Nut bag is required to hold Deku Nuts.",
+    "default": false
+  },
+  {
+    "key": "rocs_feather",
+    "type": "toggle",
+    "displayName": "Roc's Feather",
+    "description": "Adds Roc's Feather to the item pool. Roc's Feather is a custom item granting the player a jump on demand. \nThe jump can also be used when already in midair. Roc's Feather is not considered by logic.",
+    "default": false
+  },
+  {
+    "key": "shuffle_shops",
+    "type": "toggle",
+    "displayName": "Shuffle Shops",
+    "description": "Shuffle shop items amongst the different shops.",
+    "default": false
+  },
+  {
+    "key": "shuffle_shops_item_amount",
+    "type": "range",
+    "displayName": "Shuffle Shops Item Amount",
+    "description": "If Shuffle Shops is on, set how many shop items in each shop will be replaced by an entirely random item with a random price.",
+    "default": 4,
+    "range": {
+      "min": 0,
+      "max": 7
+    }
+  },
+  {
+    "key": "shuffle_shops_minimum_price",
+    "type": "range",
+    "displayName": "Shuffle Shops Minimum Price",
+    "description": "If Shuffle Shops is on, set the minimum price of randomized shop items. Final price will be rounded down to multiples of 5.\nShuffled vanilla shop items will keep their vanilla price regardless of what's chosen here.",
+    "default": 10,
+    "range": {
+      "min": 0,
+      "max": 999
+    }
+  },
+  {
+    "key": "shuffle_shops_maximum_price",
+    "type": "range",
+    "displayName": "Shuffle Shops Maximum Price",
+    "description": "If Shuffle Shops is on, set the maximum price of randomized shop items. Final price will be rounded down to multiples of 5.\nIf this is set below the minimum, this option will be set to whatever the minimum is set to.\nShuffled vanilla shop items will keep their vanilla price regardless of what's chosen here.",
+    "default": 250,
+    "range": {
+      "min": 0,
+      "max": 999
+    }
+  },
+  {
+    "key": "shop_affordable_prices",
+    "type": "toggle",
+    "displayName": "Shop Affordable Prices",
+    "description": "After choosing a price range, set it to the affordable amount based on the wallet requirement.\nAffordable prices per tier: starter=1, adult=100, giant=201, tycoon=501\nUse this to enable wallet tier locking, but making shop items not as expensive as they could be.",
+    "default": false
+  },
+  {
+    "key": "shuffle_fish",
+    "type": "choice",
+    "displayName": "Shuffle Fish",
+    "description": "Shuffles various fish in the game. The Hylian Loach is not included.\nOff - Fish will not be shuffled. No changes will be made to fish behavior.\nPond - Only the fishing pond's fish will be shuffled. Catching a fish in the fishing pond will grant a reward, and there are 15 fish for each age.\nOverworld - Only fish in generic grottos and Zora's domain will be shuffled. These fish will need a bottle in order to scoop them up.\nAll - All fish will be shuffled.",
+    "default": "off",
+    "choices": [
+      {
+        "value": "off",
+        "id": 0
+      },
+      {
+        "value": "pond",
+        "id": 1
+      },
+      {
+        "value": "overworld",
+        "id": 2
+      },
+      {
+        "value": "all",
+        "id": 3
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "shuffle_scrubs",
+    "type": "choice",
+    "displayName": "Shuffle Scrubs",
+    "description": "Shuffles Deku Scrub merchants in the game.\nOff - Scrubs will not be shuffled. The 3 Scrubs that give one-time items in the vanilla game (POH, Deku Nut capacity, and Deku Stick capacity) will not spawn.\nOne-Time Only - Only the 3 Scrubs that give one-time items in the vanilla game are shuffled.\nAll - All Scrubs are shuffled.",
+    "default": "off",
+    "choices": [
+      {
+        "value": "off",
+        "id": 0
+      },
+      {
+        "value": "one_time_only",
+        "id": 1
+      },
+      {
+        "value": "all",
+        "id": 2
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "shuffle_scrubs_minimum_price",
+    "type": "range",
+    "displayName": "Shuffle Scrubs Minimum Price",
+    "description": "If Shuffle Scrubs is on, set their minimum price. Final price will be rounded down to multiples of 5.",
+    "default": 10,
+    "range": {
+      "min": 0,
+      "max": 999
+    }
+  },
+  {
+    "key": "shuffle_scrubs_maximum_price",
+    "type": "range",
+    "displayName": "Shuffle Scrubs Maximum Price",
+    "description": "If Shuffle Scrubs is on, set their maximum price. Final price will be rounded down to multiples of 5.\nIf this is set below the minimum, this option will be set to whatever the minimum is set to.",
+    "default": 90,
+    "range": {
+      "min": 0,
+      "max": 999
+    }
+  },
+  {
+    "key": "scrub_affordable_prices",
+    "type": "toggle",
+    "displayName": "Scrub Affordable Prices",
+    "description": "After choosing a price range, set it to the affordable amount based on the wallet requirement.\nAffordable prices per tier: starter=1, adult=100, giant=201, tycoon=501\nUse this to enable wallet tier locking, but making shop items not as expensive as they could be.",
+    "default": false
+  },
+  {
+    "key": "shuffle_beehives",
+    "type": "toggle",
+    "displayName": "Shuffle Beehives",
+    "description": "Shuffle all beehives.",
+    "default": false
+  },
+  {
+    "key": "shuffle_cows",
+    "type": "toggle",
+    "displayName": "Shuffle Cows",
+    "description": "Randomize what cows will give when playing Epona's Song for them for the first time.",
+    "default": false
+  },
+  {
+    "key": "shuffle_pots",
+    "type": "choice",
+    "displayName": "Shuffle Pots",
+    "description": "Pots will drop a randomized item the first time they're broken and collected. This does not include the flying pots.\nWith this option enabled, Ganon's boss key door is moved further up the stairs to allow access to the pots before obtaining Ganon's Boss Key.\nOff - Pots will not be shuffled.\nDungeons - Only shuffle pots that are within dungeons.\nOverworld - Only shuffle pots that are outside of dungeons.\nAll Pots - Shuffle all pots.",
+    "default": "off",
+    "choices": [
+      {
+        "value": "off",
+        "id": 0
+      },
+      {
+        "value": "dungeon",
+        "id": 1
+      },
+      {
+        "value": "overworld",
+        "id": 2
+      },
+      {
+        "value": "all",
+        "id": 3
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "shuffle_crates",
+    "type": "choice",
+    "displayName": "Shuffle Crates",
+    "description": "Large and small crates will drop a randomized item the first time they're broken and collected.\nOff - Crates will not be shuffled.\nDungeons - Only shuffle crates that are within dungeons.\nOverworld - Only shuffle crates that are outside of dungeons.\nAll Crates - Shuffle all crates.",
+    "default": "off",
+    "choices": [
+      {
+        "value": "off",
+        "id": 0
+      },
+      {
+        "value": "dungeon",
+        "id": 1
+      },
+      {
+        "value": "overworld",
+        "id": 2
+      },
+      {
+        "value": "all",
+        "id": 3
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "shuffle_trees",
+    "type": "toggle",
+    "displayName": "Shuffle Trees",
+    "description": "Trees will contain randomized items which are dropped the first time the player rolls into one.\nTrees will have a special appearance when carrying randomized items.\n\nSome trees are dependent on Link's age, such as some trees in Hyrule Field.\nTwo trees at Hyrule Castle are only shuffled with No Logic.",
+    "default": false
+  },
+  {
+    "key": "shuffle_merchants",
+    "type": "choice",
+    "displayName": "Shuffle Merchants",
+    "description": "This setting governs if the Bean Salesman, Medigoron, Granny and the Carpet Salesman sell a random item.\nBeans Merchant Only - Only the Bean Salesman will have a check, and a pack of Magic Beans will be added to the item pool.\nAll But Beans - Medigoron, Granny and the Carpet Salesman will have checks.\nAll - Apply both effects.",
+    "default": "off",
+    "choices": [
+      {
+        "value": "off",
+        "id": 0
+      },
+      {
+        "value": "bean_merchant_only",
+        "id": 1
+      },
+      {
+        "value": "all_but_beans",
+        "id": 2
+      },
+      {
+        "value": "all",
+        "id": 3
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "shuffle_merchants_minimum_price",
+    "type": "range",
+    "displayName": "Shuffle Merchants Minimum Price",
+    "description": "If Shuffle Merchants is on, set their minimum price. Final price will be rounded down to multiples of 5.",
+    "default": 10,
+    "range": {
+      "min": 0,
+      "max": 999
+    }
+  },
+  {
+    "key": "shuffle_merchants_maximum_price",
+    "type": "range",
+    "displayName": "Shuffle Merchants Maximum Price",
+    "description": "If Shuffle Merchants is on, set their maximum price. Final price will be rounded down to multiples of 5.\nIf this is set below the minimum, this option will be set to whatever the minimum is set to.",
+    "default": 90,
+    "range": {
+      "min": 0,
+      "max": 999
+    }
+  },
+  {
+    "key": "merchant_affordable_prices",
+    "type": "toggle",
+    "displayName": "Merchant Affordable Prices",
+    "description": "After choosing a price range, set it to the affordable amount based on the wallet requirement.\nAffordable prices per tier: starter=1, adult=100, giant=201, tycoon=501\nUse this to enable wallet tier locking, but making shop items not as expensive as they could be.",
+    "default": false
+  },
+  {
+    "key": "shuffle_frog_song_rupees",
+    "type": "toggle",
+    "displayName": "Shuffle Frog Song Rupees",
+    "description": "Shuffle the purple rupee rewards from the frogs in Zora's River. If this is turned off, only the Song of Storms and Frog Minigame rewards are shuffled.",
+    "default": false
+  },
+  {
+    "key": "shuffle_adult_trade_items",
+    "type": "toggle",
+    "displayName": "Shuffle Adult Trade Items",
+    "description": "Adds all adult trade quest items to the pool. If this is turned off, only the Claim Check is in the pool.",
+    "default": false
+  },
+  {
+    "key": "shuffle_100_gs_reward",
+    "type": "toggle",
+    "displayName": "Shuffle 100 GS Reward",
+    "description": "Shuffle the item the cursed rich man in the House of Skulltula gives you when you have collected all 100 Gold Skulltula Tokens.\nYou can still talk to him multiple times to get Huge Rupees.",
+    "default": false
+  },
+  {
+    "key": "shuffle_boss_souls",
+    "type": "choice",
+    "displayName": "Shuffle Boss Souls",
+    "description": "Shuffles 8 boss souls (one for each blue warp dungeon). A boss will not appear until you collect its respective soul.\nOn + Ganon will also hide Ganon and Ganondorf behind a boss soul.",
+    "default": "off",
+    "choices": [
+      {
+        "value": "off",
+        "id": 0
+      },
+      {
+        "value": "on",
+        "id": 1
+      },
+      {
+        "value": "on_plus_ganons",
+        "id": 2
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "shuffle_fountain_fairies",
+    "type": "toggle",
+    "displayName": "Shuffle Fairies in Fountains",
+    "description": "Shuffle fairies in fountain locations.\nThis includes the sets of fairies found in Ganon's Castle and Desert Colossus.",
+    "default": false
+  },
+  {
+    "key": "shuffle_stone_fairies",
+    "type": "toggle",
+    "displayName": "Shuffle Gossip Stone Fairies",
+    "description": "Shuffle fairies from Gossip Stone locations.",
+    "default": false
+  },
+  {
+    "key": "shuffle_bean_fairies",
+    "type": "toggle",
+    "displayName": "Shuffle Bean Fairies",
+    "description": "Shuffle fairies from Magic Bean locations.",
+    "default": false
+  },
+  {
+    "key": "shuffle_song_fairies",
+    "type": "toggle",
+    "displayName": "Shuffle Fairy Spots",
+    "description": "Shuffle fairy spots. These are spots where a big fairy is revealed by a song.\n\nThis excludes Gossip Stones and Magic Bean locations.",
+    "default": false
+  },
+  {
+    "key": "shuffle_grass",
+    "type": "choice",
+    "displayName": "Shuffle Grass",
+    "description": "Grass/Bushes will drop a randomized item the first time they're cut and collected.\nOff - Grass/Bushes will not be shuffled.\nDungeons - Only shuffle grass/bushes that are within dungeons.\nOverworld - Only shuffle grass/bushes that are outside of dungeons.\nAll Grass/Bushes - Shuffle all grass/bushes.",
+    "default": "off",
+    "choices": [
+      {
+        "value": "off",
+        "id": 0
+      },
+      {
+        "value": "dungeon",
+        "id": 1
+      },
+      {
+        "value": "overworld",
+        "id": 2
+      },
+      {
+        "value": "all",
+        "id": 3
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "shuffle_dungeon_rewards",
+    "type": "choice",
+    "displayName": "Shuffle Dungeon Rewards",
+    "description": "Shuffles the location of Spiritual Stones and medallions.\nOff - Spiritual Stones and medallions will be given in their vanilla location from their respective boss.\nEnd of Dungeons - Spiritual Stones and medallions will be given as rewards for beating major dungeons. Link will always start with one stone or medallion.\nAny Dungeon - Spiritual Stones and medallions can only appear inside any dungeon.\nOverworld - Spiritual Stones and medallions can only appear outside of dungeons.\nAnywhere - Spiritual Stones and medallions can appear anywhere.",
+    "default": "off",
+    "choices": [
+      {
+        "value": "off",
+        "id": 0
+      },
+      {
+        "value": "end_of_dungeons",
+        "id": 1
+      },
+      {
+        "value": "any_dungeon",
+        "id": 2
+      },
+      {
+        "value": "overworld",
+        "id": 3
+      },
+      {
+        "value": "anywhere",
+        "id": 4
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "maps_and_compasses",
+    "type": "choice",
+    "displayName": "Maps and Compasses",
+    "description": "Start with - You will start with Maps & Compasses from all dungeons.\nVanilla - Maps & Compasses will appear in their vanilla locations.\nOwn Dungeon - Maps & Compasses can only appear in their respective dungeon.\nAny Dungeon - Maps & Compasses can only appear inside any dungeon.\nOverworld - Maps & Compasses can only appear outside of dungeons.\nAnywhere - Maps & Compasses can appear anywhere in the world.",
+    "default": "start_with",
+    "choices": [
+      {
+        "value": "start_with",
+        "id": 0
+      },
+      {
+        "value": "vanilla",
+        "id": 1
+      },
+      {
+        "value": "own_dungeon",
+        "id": 2
+      },
+      {
+        "value": "any_dungeon",
+        "id": 3
+      },
+      {
+        "value": "overworld",
+        "id": 4
+      },
+      {
+        "value": "anywhere",
+        "id": 5
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "small_key_shuffle",
+    "type": "choice",
+    "displayName": "Small Key Shuffle",
+    "description": "Vanilla - Small Keys will appear in their vanilla locations. You start with 3 keys in Spirit Temple MQ because the vanilla key layout is not beatable in logic.\nOwn Dungeon - Small Keys can only appear in their respective dungeon. If Fire Temple is not a Master Quest dungeon, the door to the Boss Key chest will be unlocked.\nAny Dungeon - Small Keys can only appear inside any dungeon.\nOverworld - Small Keys can only appear outside of dungeons.\nAnywhere - Small Keys can appear anywhere in the world.",
+    "default": "own_dungeon",
+    "choices": [
+      {
+        "value": "start_with",
+        "id": 0
+      },
+      {
+        "value": "vanilla",
+        "id": 1
+      },
+      {
+        "value": "own_dungeon",
+        "id": 2
+      },
+      {
+        "value": "any_dungeon",
+        "id": 3
+      },
+      {
+        "value": "overworld",
+        "id": 4
+      },
+      {
+        "value": "anywhere",
+        "id": 5
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "gerudo_fortress_key_shuffle",
+    "type": "choice",
+    "displayName": "Gerudo Fortress Key Shuffle",
+    "description": "Vanilla - Thieves' Hideout Keys will appear in their vanilla locations.\nAny Dungeon - Thieves' Hideout Keys can only appear inside any dungeon.\nOverworld - Thieves' Hideout Keys can only appear outside of dungeons.\nAnywhere - Thieves' Hideout Keys can appear anywhere in the world.",
+    "default": "vanilla",
+    "choices": [
+      {
+        "value": "vanilla",
+        "id": 0
+      },
+      {
+        "value": "any_dungeon",
+        "id": 1
+      },
+      {
+        "value": "overworld",
+        "id": 2
+      },
+      {
+        "value": "anywhere",
+        "id": 3
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "boss_key_shuffle",
+    "type": "choice",
+    "displayName": "Boss Key Shuffle",
+    "description": "Vanilla - Boss Keys will appear in their vanilla locations.\nOwn Dungeon - Boss Keys can only appear in their respective dungeon.\nAny Dungeon - Boss Keys can only appear inside any dungeon.\nOverworld - Boss Keys can only appear outside of dungeons.\nAnywhere - Boss Keys can appear anywhere in the world.",
+    "default": "own_dungeon",
+    "choices": [
+      {
+        "value": "start_with",
+        "id": 0
+      },
+      {
+        "value": "vanilla",
+        "id": 1
+      },
+      {
+        "value": "own_dungeon",
+        "id": 2
+      },
+      {
+        "value": "any_dungeon",
+        "id": 3
+      },
+      {
+        "value": "overworld",
+        "id": 4
+      },
+      {
+        "value": "anywhere",
+        "id": 5
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "ganons_castle_boss_key",
+    "type": "choice",
+    "displayName": "Ganon's Castle Boss Key",
+    "description": "Vanilla - Ganon's Boss Key will appear in the vanilla location.\nAnywhere - Ganon's Boss Key can appear anywhere.\nLACS - These settings put the boss key on the Light Arrow Cutscene location, from Zelda in Temple of Time as adult, with differing requirements:\n- Vanilla: Obtain the Shadow Medallion and Spirit Medallion.\n- Stones: Obtain the specified amount of Spiritual Stones.\n- Medallions: Obtain the specified amount of medallions.\n- Dungeon rewards: Obtain the specified total sum of Spiritual Stones or medallions.\n- Dungeons: Complete the specified amount of dungeons. Dungeons are considered complete after stepping into the blue warp after the boss.\n- Tokens: Obtain the specified amount of Gold Skulltula Tokens.",
+    "default": "lacs_dungeon_rewards",
+    "choices": [
+      {
+        "value": "vanilla",
+        "id": 0
+      },
+      {
+        "value": "anywhere",
+        "id": 1
+      },
+      {
+        "value": "lacs_vanilla",
+        "id": 2
+      },
+      {
+        "value": "lacs_stones",
+        "id": 3
+      },
+      {
+        "value": "lacs_medallions",
+        "id": 4
+      },
+      {
+        "value": "lacs_dungeon_rewards",
+        "id": 5
+      },
+      {
+        "value": "lacs_dungeons",
+        "id": 6
+      },
+      {
+        "value": "lacs_skull_tokens",
+        "id": 7
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "ganons_castle_boss_key_stones_required",
+    "type": "range",
+    "displayName": "Ganon's Castle Boss Key Stones Required",
+    "description": "If Ganon's Castle Boss Key is set to Stones, this is how many Spiritual Stones are required to open it.\nOnce the required amount is reached, the boss key will be granted through the Light Arrow cutscene in the Temple of Time.\nIf the Greg Modifier is not set to Reward, the max will be 3.",
+    "default": 3,
+    "range": {
+      "min": 1,
+      "max": 4
+    }
+  },
+  {
+    "key": "ganons_castle_boss_key_medallions_required",
+    "type": "range",
+    "displayName": "Ganon's Castle Boss Key Medallions Required",
+    "description": "If Ganon's Castle Boss Key is set to Medallions, this is how many medallions are required to open it.\nOnce the required amount is reached, the boss key will be granted through the Light Arrow cutscene in the Temple of Time.\nIf the Greg Modifier is not set to Reward, the max will be 6.",
+    "default": 6,
+    "range": {
+      "min": 1,
+      "max": 7
+    }
+  },
+  {
+    "key": "ganons_castle_boss_key_dungeon_rewards_required",
+    "type": "range",
+    "displayName": "Ganon's Castle Boss Key Dungeon Rewards Required",
+    "description": "If Ganon's Castle Boss Key is set to Dungeon Rewards, this is how many dungeon rewards are required to open it.\nOnce the required amount is reached, the boss key will be granted through the Light Arrow cutscene in the Temple of Time.\nIf the Greg Modifier is not set to Reward, the max will be 9.",
+    "default": 6,
+    "range": {
+      "min": 1,
+      "max": 10
+    }
+  },
+  {
+    "key": "ganons_castle_boss_key_dungeons_required",
+    "type": "range",
+    "displayName": "Ganon's Castle Boss Key Dungeons Required",
+    "description": "If Ganon's Castle Boss Key is set to Dungeons, this is how many dungeon completions are required to open it.\nOnce the required amount is reached, the boss key will be granted through the Light Arrow cutscene in the Temple of Time.\nIf the Greg Modifier is not set to Reward, the max will be 8.",
+    "default": 8,
+    "range": {
+      "min": 1,
+      "max": 9
+    }
+  },
+  {
+    "key": "ganons_castle_boss_key_skull_tokens_required",
+    "type": "range",
+    "displayName": "Ganon's Castle Boss Key Skull Tokens Required",
+    "description": "If Ganon's Castle Boss Key is set to Tokens, this is how many Gold Skulltula Tokens are required to open it.\nOnce the required amount is reached, the boss key will be granted through the Light Arrow cutscene in the Temple of Time.",
+    "default": 50,
+    "range": {
+      "min": 1,
+      "max": 100
+    }
+  },
+  {
+    "key": "ganons_castle_boss_key_greg_modifier",
+    "type": "choice",
+    "displayName": "Ganon's Castle Boss Key Greg Wildcard",
+    "description": "If Ganon's Castle Boss Key is enabled, Greg will count toward the LACS goal.\nOff - Greg will not count toward the LACS goal requirement.\nReward - Greg will count toward the LACS goal and be considered in the logic.\nWildcard - Greg will count toward the LACS goal but not be considered in the logic.",
+    "default": "off",
+    "choices": [
+      {
+        "value": "off",
+        "id": 0
+      },
+      {
+        "value": "reward",
+        "id": 1
+      },
+      {
+        "value": "wildcard",
+        "id": 2
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "key_rings",
+    "type": "choice",
+    "displayName": "Key Rings",
+    "description": "Keyrings will replace all small keys from a particular dungeon with a single keyring that awards all keys for its associated dungeon.\n\nOff - No dungeons will have their keys replaced with keyrings.\n\nCount - A specified amount of randomly selected dungeons will have their keys replaced with keyrings.\n\nSelection - Hand select which dungeons will have their keys replaced with keyrings.\n\nSelecting key ring for dungeons will have no effect if Small Keys are set to Vanilla.\n\nIf Gerudo Fortress Carpenters is set to Normal, and Gerudo Fortress Keys is set to anything other than Vanilla, then the maximum amount of Key Rings that can be selected by Count will be 9. Otherwise, the maximum amount of Key Rings will be 8.",
+    "default": "off",
+    "choices": [
+      {
+        "value": "off",
+        "id": 0
+      },
+      {
+        "value": "count",
+        "id": 1
+      },
+      {
+        "value": "selection",
+        "id": 2
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "key_rings_count",
+    "type": "range",
+    "displayName": "Key Rings Count",
+    "description": "If \"Count\" is selected for the Key Rings option, this is the count that will be used. If 9 is selected and Gerudo Fortress Keys don't meet the specified requirements, this option will be set to 8.",
+    "default": 0,
+    "range": {
+      "min": 0,
+      "max": 9
+    }
+  },
+  {
+    "key": "gerudo_fortress_key_ring",
+    "type": "toggle",
+    "displayName": "Gerudo Fortress Keyring",
+    "description": "Only used if Key Rings option is set to \"Selection\". Will only work if Gerudo Fortress Keys meet the specified requirements.",
+    "default": false
+  },
+  {
+    "key": "forest_temple_key_ring",
+    "type": "toggle",
+    "displayName": "Forest Temple Keyring",
+    "description": "Only used if Key Rings option is set to \"Selection\"",
+    "default": false
+  },
+  {
+    "key": "fire_temple_key_ring",
+    "type": "toggle",
+    "displayName": "Fire Temple Keyring",
+    "description": "Only used if Key Rings option is set to \"Selection\"",
+    "default": false
+  },
+  {
+    "key": "water_temple_key_ring",
+    "type": "toggle",
+    "displayName": "Water Temple Keyring",
+    "description": "Only used if Key Rings option is set to \"Selection\"",
+    "default": false
+  },
+  {
+    "key": "spirit_temple_key_ring",
+    "type": "toggle",
+    "displayName": "Spirit Temple Keyring",
+    "description": "Only used if Key Rings option is set to \"Selection\"",
+    "default": false
+  },
+  {
+    "key": "shadow_temple_key_ring",
+    "type": "toggle",
+    "displayName": "Shadow Temple Keyring",
+    "description": "Only used if Key Rings option is set to \"Selection\"",
+    "default": false
+  },
+  {
+    "key": "bottom_of_the_well_key_ring",
+    "type": "toggle",
+    "displayName": "Bottom of the Well Keyring",
+    "description": "Only used if Key Rings option is set to \"Selection\"",
+    "default": false
+  },
+  {
+    "key": "gerudo_training_ground_key_ring",
+    "type": "toggle",
+    "displayName": "Gerudo Training Ground Keyring",
+    "description": "Only used if Key Rings option is set to \"Selection\"",
+    "default": false
+  },
+  {
+    "key": "ganons_castle_key_ring",
+    "type": "toggle",
+    "displayName": "Ganon's Castle Keyring",
+    "description": "Only used if Key Rings option is set to \"Selection\"",
+    "default": false
+  },
+  {
+    "key": "big_poe_target_count",
+    "type": "range",
+    "displayName": "Big Poe Target Count",
+    "description": "The Poe collector will give a reward for turning in this many Big Poes.",
+    "default": 1,
+    "range": {
+      "min": 0,
+      "max": 10
+    }
+  },
+  {
+    "key": "skip_child_zelda",
+    "type": "toggle",
+    "displayName": "Skip Child Zelda",
+    "description": "Start with Zelda's Letter and the item Impa would normally give you and skip the sequence up until after meeting Zelda. Disables the ability to shuffle Weird Egg.",
+    "default": true
+  },
+  {
+    "key": "skip_epona_race",
+    "type": "toggle",
+    "displayName": "Skip Epona Race",
+    "description": "Epona can be summoned with Epona's Song without needing to race Ingo.",
+    "default": true
+  },
+  {
+    "key": "complete_mask_quest",
+    "type": "toggle",
+    "displayName": "Complete Mask Quest",
+    "description": "Once the Happy Mask Shop is opened, all masks will be available to be borrowed.",
+    "default": true
+  },
+  {
+    "key": "skip_scarecrows_song",
+    "type": "toggle",
+    "displayName": "Skip Scarecrow's Song",
+    "description": "Start with the ability to summon Pierre the Scarecrow. Pulling out an Ocarina in Pierre's locations will automatically summon him.\nWith Shuffle Ocarina Buttons enabled, you'll need at least two Ocarina buttons to summon him.",
+    "default": true
+  },
+  {
+    "key": "item_pool",
+    "type": "choice",
+    "displayName": "Item Pool",
+    "description": "Sets how many major items appear in the item pool.\nBalanced - Original item pool.\nPlentiful - Extra major items are added to the pool.\nScarce - Some excess items are removed, including health upgrades.\nMinimal - Most excess items are removed.",
+    "default": "balanced",
+    "choices": [
+      {
+        "value": "balanced",
+        "id": 0
+      },
+      {
+        "value": "plentiful",
+        "id": 1
+      },
+      {
+        "value": "scarce",
+        "id": 2
+      },
+      {
+        "value": "minimal",
+        "id": 3
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "ice_trap_count",
+    "type": "range",
+    "displayName": "Ice Trap Count",
+    "description": "Specify an exact number of Ice Traps to add to the item pool. If the item pool is out of space, no more will be added.",
+    "default": 6,
+    "range": {
+      "min": 0,
+      "max": 100
+    }
+  },
+  {
+    "key": "ice_trap_filler_replacement",
+    "type": "range",
+    "displayName": "Ice Trap Filler Replacement Count",
+    "description": "Specify a percentage of filler items to replace with Ice Traps.",
+    "default": 0,
+    "range": {
+      "min": 0,
+      "max": 100
+    }
+  },
+  {
+    "key": "hint_clarity",
+    "type": "choice",
+    "displayName": "Hint Clarity",
+    "description": "Sets the clarity of hints.\n\nObscure - Hints tell you the tier of an item but not what it is.\nHookshot > Important Item\n\nAmbiguous (Experimental) - Hints tell you what the item could be based on its item group.\nLight Arrows > Magic Arrows\n(Quality of groups depends on game)\n\nClear - Hints tell you exactly what the item is and opens the hint in the hint tab for free.\nHints will not be automatically opened for Gossip Stones as not all Gossip Stone hints point\nto a location directly.\nBoomerang > Boomerang",
+    "default": "clear",
+    "choices": [
+      {
+        "value": "obscure",
+        "id": 0
+      },
+      {
+        "value": "ambiguous",
+        "id": 1
+      },
+      {
+        "value": "clear",
+        "id": 2
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "gossip_stone_hints",
+    "type": "choice",
+    "displayName": "Gossip Stone Hints",
+    "description": "Choose whether Gossip Stones should give hints and what is required to read them. Currently,\nGossip Stones can only give out location hints and junk hints. Way of the Hero and Barren hints\nare not yet implemented.\n\nNone - Gossip Stones do not give out hints.\n\nNeed Nothing - Gossip Stones give out hints and you don't need anything to read them.\n\nNeed Truth - Gossip Stones give out hints but you need Mask of Truth to read them.\n\nNeed Stone - Gossip Stones give out hints but you need Stone of Agony to read them.",
+    "default": "need_nothing",
+    "choices": [
+      {
+        "value": "none",
+        "id": 0
+      },
+      {
+        "value": "need_nothing",
+        "id": 1
+      },
+      {
+        "value": "need_truth",
+        "id": 2
+      },
+      {
+        "value": "need_stone",
+        "id": 3
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "tot_altar_hint",
+    "type": "toggle",
+    "displayName": "ToT Altar Hint",
+    "description": "Reading the Temple of Time altar as child will tell you the locations of the Spiritual Stones.\nReading the Temple of Time altar as adult will tell you the locations of the medallions,\nas well as the conditions for building the Rainbow Bridge and getting the Boss Key for Ganon's Castle.",
+    "default": true
+  },
+  {
+    "key": "ganondorf_hint",
+    "type": "toggle",
+    "displayName": "Ganondorf Hint",
+    "description": "Talking to Ganondorf in his boss room will tell you the location of the Light Arrows and Master Sword.\nIf this option is enabled and Ganondorf is reachable without these items,\nGossip Stones will never hint them.",
+    "default": true
+  },
+  {
+    "key": "sheik_la_hint",
+    "type": "toggle",
+    "displayName": "Sheik Light Arrow Hint",
+    "description": "Talking to Sheik inside Ganon's Castle will tell you the location of the Light Arrows.\nIf this option is enabled and Sheik is reachable without Light Arrows,\nGossip Stones will never hint the Light Arrows.",
+    "default": false
+  },
+  {
+    "key": "boss_key_hint",
+    "type": "toggle",
+    "displayName": "Boss Key Hints",
+    "description": "Navi will tell you where the boss key can be found when prompted at a dungeon's boss door.",
+    "default": false
+  },
+  {
+    "key": "dampe_diary_hint",
+    "type": "toggle",
+    "displayName": "Dampe's Diary Hint",
+    "description": "Reading the diary of Dampé the Gravekeeper as adult will tell you the location of a Progressive Hookshot.",
+    "default": true
+  },
+  {
+    "key": "greg_hint",
+    "type": "toggle",
+    "displayName": "Greg the Green Rupee Hint",
+    "description": "Talking to the chest game owner after buying a key will tell you the location of Greg the Green Rupee.",
+    "default": true
+  },
+  {
+    "key": "saria_hint",
+    "type": "toggle",
+    "displayName": "Saria's Hint",
+    "description": "Talking to Saria either in person or by playing Saria's Song will tell you the location of a Progressive Magic Meter.",
+    "default": true
+  },
+  {
+    "key": "mido_hint",
+    "type": "toggle",
+    "displayName": "Mido's Hint",
+    "description": "Talking to Mido as child will tell you the location of the Kokiri Sword.",
+    "default": false
+  },
+  {
+    "key": "frog_game_hint",
+    "type": "toggle",
+    "displayName": "Frog Ocarina Game Hint",
+    "description": "Standing near the pedestal for the frogs in Zora's River will tell you the reward for the frogs' Ocarina game.",
+    "default": true
+  },
+  {
+    "key": "ocarina_of_time_hint",
+    "type": "toggle",
+    "displayName": "Ocarina of Time Hint",
+    "description": "Sheik in the Temple of Time will tell you the item and song on the Ocarina of Time.",
+    "default": false
+  },
+  {
+    "key": "big_goron_hint",
+    "type": "toggle",
+    "displayName": "Biggoron's Hint",
+    "description": "Talking to Biggoron will tell you the item he will give you in exchange for the Claim Check.",
+    "default": true
+  },
+  {
+    "key": "big_poe_hint",
+    "type": "toggle",
+    "displayName": "Big Poes Hint",
+    "description": "Talking to the Poe Collector in the Market Guardhouse while adult will tell you what you receive for handing in Big Poes.",
+    "default": false
+  },
+  {
+    "key": "chicken_hint",
+    "type": "toggle",
+    "displayName": "Chickens Hint",
+    "description": "Talking to Anju as child will tell you the item she will give you for delivering her cuccos to the pen.",
+    "default": false
+  },
+  {
+    "key": "malon_hint",
+    "type": "toggle",
+    "displayName": "Malon Hint",
+    "description": "Talking to Malon as adult will tell you the item on \"Link's Cow\",\nthe cow you win from beating her time on the Lon Lon Obstacle Course.",
+    "default": true
+  },
+  {
+    "key": "horseback_archery_hint",
+    "type": "toggle",
+    "displayName": "Horseback Archery Hint",
+    "description": "Talking to the Horseback Archery Gerudo in Gerudo Fortress, or the nearby sign,\nwill tell you what you win for scoring 1000 and 1500 points on Horseback Archery.",
+    "default": true
+  },
+  {
+    "key": "fishing_pole_hint",
+    "type": "toggle",
+    "displayName": "Fishing Pole Hint",
+    "description": "Talking to the fishing pond owner without the fishing pole will tell you its location.",
+    "default": false
+  },
+  {
+    "key": "scrub_hints",
+    "type": "toggle",
+    "displayName": "Scrub Hint Text",
+    "description": "Business scrubs will reveal the identity of what they're selling.",
+    "default": true
+  },
+  {
+    "key": "merchant_hints",
+    "type": "toggle",
+    "displayName": "Merchant Hint Text",
+    "description": "Merchants will reveal the identity of what they're selling.\n(Shops are not affected by this setting)",
+    "default": true
+  },
+  {
+    "key": "gs_10_hint",
+    "type": "toggle",
+    "displayName": "10 GS Hint",
+    "description": "Talking to the Cursed Resident in the Skulltula House who is saved after 10 tokens will tell you the reward.",
+    "default": true
+  },
+  {
+    "key": "gs_20_hint",
+    "type": "toggle",
+    "displayName": "20 GS Hint",
+    "description": "Talking to the Cursed Resident in the Skulltula House who is saved after 20 tokens will tell you the reward.",
+    "default": true
+  },
+  {
+    "key": "gs_30_hint",
+    "type": "toggle",
+    "displayName": "30 GS Hint",
+    "description": "Talking to the Cursed Resident in the Skulltula House who is saved after 30 tokens will tell you the reward.",
+    "default": true
+  },
+  {
+    "key": "gs_40_hint",
+    "type": "toggle",
+    "displayName": "40 GS Hint",
+    "description": "Talking to the Cursed Resident in the Skulltula House who is saved after 40 tokens will tell you the reward.",
+    "default": true
+  },
+  {
+    "key": "gs_50_hint",
+    "type": "toggle",
+    "displayName": "50 GS Hint",
+    "description": "Talking to the Cursed Resident in the Skulltula House who is saved after 50 tokens will tell you the reward.",
+    "default": true
+  },
+  {
+    "key": "gs_100_hint",
+    "type": "toggle",
+    "displayName": "100 GS Hint",
+    "description": "Talking to the Cursed Resident in the Skulltula House who is saved after 100 tokens will tell you the reward.",
+    "default": false
+  },
+  {
+    "key": "mask_shop_hint",
+    "type": "toggle",
+    "displayName": "Mask Shop Hint",
+    "description": "Reading the mask shop sign will tell you rewards from showing masks at the Deku Theatre.",
+    "default": false
+  },
+  {
+    "key": "start_with_links_pocket",
+    "type": "choice",
+    "displayName": "Link's Pocket",
+    "description": "Sets the starting item in Link's pocket.\nDungeon Reward - Starts you with a random dungeon reward.\nAdvancement - Starts you with a random major item.\nAnything - Starts you with a random item.\nNothing - Starts you with nothing in Link's pocket.\nCAUTION: When \"Shuffle Dungeon Rewards\" is set to \"Off\" or \"End of Dungeons,\" this option will be forced to \"Dungeon Reward.\"",
+    "default": "dungeon_reward",
+    "choices": [
+      {
+        "value": "dungeon_reward",
+        "id": 0
+      },
+      {
+        "value": "advancement",
+        "id": 1
+      },
+      {
+        "value": "anything",
+        "id": 2
+      },
+      {
+        "value": "nothing",
+        "id": 3
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "start_with_kokiri_sword",
+    "type": "toggle",
+    "displayName": "Start with Kokiri Sword",
+    "description": "Start with the Kokiri Sword in your inventory.",
+    "default": false
+  },
+  {
+    "key": "start_with_master_sword",
+    "type": "toggle",
+    "displayName": "Start with Master Sword",
+    "description": "Start with the Master Sword in your inventory.",
+    "default": false
+  },
+  {
+    "key": "start_with_deku_shield",
+    "type": "toggle",
+    "displayName": "Start with Deku Shield",
+    "description": "Start with a Deku Shield in your inventory.",
+    "default": false
+  },
+  {
+    "key": "start_with_ocarina",
+    "type": "choice",
+    "displayName": "Start with Ocarina",
+    "description": "Start with an Ocarina in your inventory.",
+    "default": "off",
+    "choices": [
+      {
+        "value": "off",
+        "id": 0
+      },
+      {
+        "value": "fairy_ocarina",
+        "id": 1
+      },
+      {
+        "value": "ocarina_of_time",
+        "id": 2
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "start_with_stick_ammo",
+    "type": "toggle",
+    "displayName": "Start with Stick ammo",
+    "description": "Start with some Deku Sticks in your inventory.\nThis option does nothing when \"Shuffle Deku Stick Bag\" is enabled.",
+    "default": false
+  },
+  {
+    "key": "start_with_nut_ammo",
+    "type": "toggle",
+    "displayName": "Start with Nut ammo",
+    "description": "Start with some Deku Nuts in your inventory.\nThis option does nothing when \"Shuffle Deku Nut Bag\" is enabled.",
+    "default": false
+  },
+  {
+    "key": "start_with_magic_beans",
+    "type": "toggle",
+    "displayName": "Start with Magic Beans",
+    "description": "Start with a pouch of Magic Beans in your inventory.",
+    "default": false
+  },
+  {
+    "key": "start_with_zeldas_lullaby",
+    "type": "toggle",
+    "displayName": "Start with Zelda's Lullaby",
+    "description": "Start with Zelda's Lullaby in your inventory.",
+    "default": false
+  },
+  {
+    "key": "start_with_eponas_song",
+    "type": "toggle",
+    "displayName": "Start with Epona's Song",
+    "description": "Start with Epona's Song in your inventory.",
+    "default": false
+  },
+  {
+    "key": "start_with_sarias_song",
+    "type": "toggle",
+    "displayName": "Start with Saria's Song",
+    "description": "Start with Saria's Song in your inventory.",
+    "default": false
+  },
+  {
+    "key": "start_with_suns_song",
+    "type": "toggle",
+    "displayName": "Start with Sun's Song",
+    "description": "Start with Sun's Song in your inventory.",
+    "default": false
+  },
+  {
+    "key": "start_with_song_of_time",
+    "type": "toggle",
+    "displayName": "Start with Song of Time",
+    "description": "Start with Song of Time in your inventory.",
+    "default": false
+  },
+  {
+    "key": "start_with_song_of_storms",
+    "type": "toggle",
+    "displayName": "Start with Song of Storms",
+    "description": "Start with Song of Storms in your inventory.",
+    "default": false
+  },
+  {
+    "key": "start_with_minuet",
+    "type": "toggle",
+    "displayName": "Start with Minuet of Forest",
+    "description": "Start with Minuet of Forest in your inventory.",
+    "default": false
+  },
+  {
+    "key": "start_with_bolero",
+    "type": "toggle",
+    "displayName": "Start with Bolero of Fire",
+    "description": "Start with Bolero of Fire in your inventory.",
+    "default": false
+  },
+  {
+    "key": "start_with_serenade",
+    "type": "toggle",
+    "displayName": "Start with Serenade of Water",
+    "description": "Start with Serenade of Water in your inventory.",
+    "default": false
+  },
+  {
+    "key": "start_with_requiem",
+    "type": "toggle",
+    "displayName": "Start with Requiem of Spirit",
+    "description": "Start with Requiem of Spirit in your inventory.",
+    "default": false
+  },
+  {
+    "key": "start_with_nocturne",
+    "type": "toggle",
+    "displayName": "Start with Nocturne of Shadow",
+    "description": "Start with Nocturne of Shadow in your inventory.",
+    "default": false
+  },
+  {
+    "key": "start_with_prelude",
+    "type": "toggle",
+    "displayName": "Start with Prelude of Light",
+    "description": "Start with Prelude of Light in your inventory.",
+    "default": false
+  },
+  {
+    "key": "full_wallets",
+    "type": "toggle",
+    "displayName": "Full Wallets",
+    "description": "Start with a full wallet. All wallet upgrades come filled with rupees.",
+    "default": true
+  },
+  {
+    "key": "bombchu_bag",
+    "type": "choice",
+    "displayName": "Bombchu Bag",
+    "description": "None - Bombchus have vanilla behavior, and any Bombchu requirement is filled by Bomb Bag + a renewable source of Bombchus.\n\nSingle Bag - Bombchus require their own bag to be found before use. 5 of them are added to the pool (6 if the Carpet Merchant is shuffled). The first Bombchu Bag you find will be a Bag containing 20 chus, and subsequent bags will be replaced with Bombchu Ammo refills. Once found, they can be replenished at shops selling refills, Bombchu Bowling and the carpet merchant. Bombchu Bowling is opened by obtaining the Bombchu Bag.\n\nProgressive Bags - 3 Bombchu Bags are added to the pool, and the first one will unlock Bombchus with a capacity of 20. The second one will upgrade this capacity to 30, and the final one will upgrade this capacity to the usual 50.\n\nBombchu Bowling is opened by obtaining the first Bombchu bag.",
+    "default": "none",
+    "choices": [
+      {
+        "value": "none",
+        "id": 0
+      },
+      {
+        "value": "single_bag",
+        "id": 1
+      },
+      {
+        "value": "progressive_bags",
+        "id": 2
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "bombchu_drops",
+    "type": "toggle",
+    "displayName": "Bombchu Drops",
+    "description": "Once you obtain a Bombchu Bag, refills will sometimes replace Bomb drops that would spawn.\nIf you have Bombchu Bag disabled, you will need a Bomb Bag and existing Bombchus for Bombchus to drop.",
+    "default": true
+  },
+  {
+    "key": "blue_fire_arrows",
+    "type": "toggle",
+    "displayName": "Blue Fire Arrows",
+    "description": "Ice Arrows act like Blue Fire, making them able to melt red ice. ",
+    "default": true
+  },
+  {
+    "key": "sunlight_arrows",
+    "type": "toggle",
+    "displayName": "Sunlight Arrows",
+    "description": "Light Arrows can be used to light up the sun switches instead of using the Mirror Shield.",
+    "default": true
+  },
+  {
+    "key": "infinite_upgrades",
+    "type": "choice",
+    "displayName": "Infinite Upgrades",
+    "description": "Adds upgrades that hold infinite quantities of items (bombs, arrows, etc.).\nProgressive - The infinite upgrades are obtained after getting the last normal capacity upgrade.\nCondensed Progressive - The infinite upgrades are obtained as the first capacity upgrade (doesn't apply to the infinite wallet or to infinite magic).",
+    "default": "off",
+    "choices": [
+      {
+        "value": "off",
+        "id": 0
+      },
+      {
+        "value": "progressive",
+        "id": 1
+      },
+      {
+        "value": "condensed_progressive",
+        "id": 2
+      }
+    ],
+    "numeric": false
+  },
+  {
+    "key": "skeleton_key",
+    "type": "toggle",
+    "displayName": "Skeleton Key",
+    "description": "Adds a new item called the Skeleton Key, it unlocks every door locked by a small key.",
+    "default": false
+  },
+  {
+    "key": "slingbow_break_beehives",
+    "type": "toggle",
+    "displayName": "Slingshot and Bow Can Break Beehives",
+    "description": "Allows Slingshot and Bow to break beehives when Beehive Shuffle is turned on.",
+    "default": true
+  },
+  {
+    "key": "true_no_logic",
+    "type": "toggle",
+    "displayName": "True No Logic",
+    "description": "Turn off logic completely.\nGeneration will fail if this is enabled and allow_true_no_logic is not set to true in the host.yaml.",
+    "default": false
+  }
+]

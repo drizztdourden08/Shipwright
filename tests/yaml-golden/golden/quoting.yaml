@@ -1,0 +1,105 @@
+name: "1st: Link"
+description: "desc: with colon # and hash"
+game: Golden Test Game
+Golden Test Game:
+  progression_balancing: 50
+  accessibility: full
+  death_link: false
+  shop_shuffle: "off"
+  capacity_mode: 0
+  dungeon_count: 8
+  heat_offset: 0
+  seed_text: ""
+  flavor_text: "yes "
+  quirky_choice: "a: b"
+  extra_data:
+    strings:
+      - ""
+      - " "
+      - "a "
+      - " a"
+      - "true"
+      - "No"
+      - "null"
+      - "~"
+      - "123"
+      - "1e3"
+      - "0x1F"
+      - ".inf"
+      - ".nan"
+      - "..."
+      - "---"
+      - "- x"
+      - "a: b"
+      - "a #b"
+      - "#c"
+      - "\"q\""
+      - "it's"
+      - "back\\slash"
+      - "line\nbreak"
+      - "tab\t"
+      - "cr\r"
+      - "\u0085"
+      - " "
+      - "\u0000"
+      - "\u007f"
+      - "\ufeff"
+      - "café"
+      - "😀"
+      - "{a}"
+      - "[a]"
+      - "*alias"
+      - "&anchor"
+      - "!tag"
+      - "@x"
+      - "`x"
+      - "%d"
+      - "|"
+      - ">"
+      - "?"
+      - "a,b"
+      - "1_000"
+      - "2001-12-14"
+      - "1:30"
+      - "y"
+      - "n"
+      - "random"
+      - "RANDOM"
+      - "<<"
+      - "="
+      - "on"
+      - "Off"
+      - plain words here
+      - path/to.file (1)
+      - _under_score
+      - "\u2028"
+      - "\u2029"
+      - "\ufffe"
+      - "\uffff"
+      - "\u001b[0m"
+      - "中文"
+      - "Y"
+      - "N"
+      - "NULL"
+      - "True"
+      - "yes "
+      - "a\\\"b"
+      - "end\\"
+    "a: b": "yes"
+    "yes": true
+    "": empty key
+    "123abc": null
+    plain key: []
+    "tab\tkey": {}
+    "café": x
+    "null": "~"
+    "quote\"key": "y"
+    nested:
+      "a: b":
+        - "- x"
+        - c: "d: e"
+  tricks_in_logic: []
+  route:
+    - Plain Trick
+  hidden_items:
+    - Map

@@ -1,0 +1,19 @@
+name: Navi
+game: Golden Test Game
+Golden Test Game:
+  progression_balancing: 50
+  accessibility: minimal
+  death_link: true
+  shop_shuffle: "on"
+  capacity_mode: 2
+  dungeon_count: 6
+  heat_offset: 0
+  seed_text: ""
+  flavor_text: plain words
+  quirky_choice: "no"
+  extra_data: {}
+  tricks_in_logic: []
+  route:
+    - Plain Trick
+  hidden_items:
+    - Map
