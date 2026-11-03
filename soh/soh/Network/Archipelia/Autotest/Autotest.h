@@ -1,0 +1,70 @@
+#pragma once
+
+// Archipelia autotest: the unattended end-to-end test mode (docs/archipelia/AUTOTEST.md, binding contract).
+//
+// Active only when the environment variable ARCHIPELIA_AUTOTEST holds the path of a config file. Without it nothing in
+// this folder registers a hook or touches a CVar. Internal declarations shared by the Autotest*.cpp files:
+//
+//   Autotest.cpp            ShipInit entry, boot CVars (title skip, mute, small window), join, stage machine, result
+//                           and command timers, timeout, exit
+//   AutotestConfig.cpp      config file parsing, file helpers
+//   AutotestFileSelect.cpp  new Randomizer file in saveSlot from the built seed, then load it (File Select path)
+//   AutotestResult.cpp      received-item tap on the AP bridge, watch items, result JSON
+//
+// Everything runs on the game thread (OnGameFrameUpdate / OnFileChooseMain), like ApClient and LobbyMode.
+
+#ifdef __cplusplus
+
+#include <filesystem>
+#include <string>
+#include <vector>
+
+#include <nlohmann/json.hpp>
+
+namespace Archipelia::Autotest {
+
+using Json = nlohmann::ordered_json;
+
+struct Config {
+    std::string mode = "lobby"; // "lobby" | "server"
+    std::string lobbyAddress;
+    std::string lobbyCode;
+    std::string displayName;
+    std::string serverAddress;
+    std::string serverPassword;
+    std::string slot;
+    std::string preset;              // empty = keep the current option values
+    Json values = Json::object();    // option key -> value, applied after the preset
+    int saveSlot = 1;                // 1..3, overwritten
+    std::filesystem::path resultPath;
+    std::filesystem::path commandPath;
+    int timeoutSeconds = 600;
+    std::vector<std::string> watchItems;
+};
+
+// ---- AutotestConfig.cpp
+// Reads and checks the config. On failure `error` says why and `config` may be partly filled.
+bool LoadConfig(const std::filesystem::path& file, Config* config, std::string* error);
+// UTF-8 text (as JSON strings are) -> path, without the deprecated u8path.
+std::filesystem::path Utf8Path(const std::string& text);
+// Path -> UTF-8 text for logs and messages (path::string() can throw on Windows).
+std::string PathText(const std::filesystem::path& path);
+bool ReadTextFile(const std::filesystem::path& file, std::string* text);
+
+// ---- AutotestFileSelect.cpp
+// Registers the OnFileChooseMain hook that, once the AP snapshot is ready, builds the seed, creates a Randomizer file
+// in `saveSlot` (1..3) and loads it. Call once.
+void InstallFileSelect(int saveSlot);
+bool FileCreated();             // the file was created and FileChoose_LoadGame was armed
+const std::string& FileError(); // why building the seed or creating the file failed, empty otherwise
+
+// ---- AutotestResult.cpp
+// Wraps ApBridgeCallbacks::onItemsReceived to record every item the server sends. Safe to call every frame: it does
+// something only while the installed callback is not ours yet.
+void InstallReceivedTap();
+// The result document of the contract, without "stage", "error" and "time" (Autotest.cpp adds those).
+Json BuildResult(const Config& config);
+
+} // namespace Archipelia::Autotest
+
+#endif // __cplusplus
