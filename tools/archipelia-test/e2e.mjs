@@ -156,11 +156,15 @@ const main = async () => {
   writeConfig(configPath, config);
   log(`autotest config written to ${configPath}`);
 
+  // SoH refuses to run from a folder under %TEMP% (OTRGlobals::RunExtract, step WS_TEMP: a modal popup that waits for
+  // a click). The work folder usually lives under %TEMP%, so the game gets its own existing TEMP outside the run folder.
+  const gameTemp = join(work, 'tmp');
+  mkdirSync(gameTemp, { recursive: true });
   const game = await phase('launch soh.exe', () => launchHidden({
     exe,
     cwd: run,
     logFile: join(logDir, 'hidden-desktop.log'),
-    env: { ...process.env, ARCHIPELIA_AUTOTEST: fwd(configPath), SHIP_HOME: run },
+    env: { ...process.env, ARCHIPELIA_AUTOTEST: fwd(configPath), SHIP_HOME: run, TEMP: gameTemp, TMP: gameTemp },
   }));
   watcher = new ResultWatcher({ resultPath, game, hardDeadline });
 
