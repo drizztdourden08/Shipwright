@@ -8,9 +8,9 @@
 
 #define CVAR_ARCHIPELIA(var) CVAR_REMOTE("Archipelia." var)
 
-// Connection fields (strings)
+// Connection fields (strings). The slot name is not here: it is the player's option, CVAR_ARCHIPELIA_SLOT_NAME in
+// Options/OptionsCVars.h, shared by the Options page, the server panel and the lobby panel.
 #define CVAR_AP_SERVER_ADDRESS CVAR_ARCHIPELIA("ServerAddress") // "host:port", default archipelago.gg:38281
-#define CVAR_AP_SLOT_NAME CVAR_ARCHIPELIA("SlotName")
 #define CVAR_AP_PASSWORD CVAR_ARCHIPELIA("Password")
 
 // Options (integers, 0 or 1)

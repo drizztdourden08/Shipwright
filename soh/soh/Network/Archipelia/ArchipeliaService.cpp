@@ -7,6 +7,7 @@
 #include "soh/Network/Archipelia/Archipelago/ApClient.h"
 #include "soh/Network/Archipelia/Lobby/LobbyMode.h"
 #include "soh/Network/Archipelia/Options/ApCVars.h"
+#include "soh/Network/Archipelia/Options/OptionsCVars.h"
 
 namespace Archipelia {
 
@@ -85,11 +86,11 @@ void ArchipeliaService::SetAddress(const std::string& address) {
 }
 
 std::string ArchipeliaService::GetSlotName() const {
-    return GetString(CVAR_AP_SLOT_NAME, "");
+    return GetString(CVAR_ARCHIPELIA_SLOT_NAME, CVAR_ARCHIPELIA_SLOT_NAME_DEFAULT);
 }
 
 void ArchipeliaService::SetSlotName(const std::string& slotName) {
-    SetString(CVAR_AP_SLOT_NAME, slotName);
+    SetString(CVAR_ARCHIPELIA_SLOT_NAME, slotName);
 }
 
 std::string ArchipeliaService::GetPassword() const {

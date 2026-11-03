@@ -20,7 +20,8 @@ namespace Archipelia::Lobby::LobbyMode {
 // Joins the lobby `code` on `address` (host[:port], ws:// and wss:// accepted) as `slot`, playing the player YAML
 // `yaml`. `displayName` is what the other members see (empty = the slot name). Returns false, and LastError() says
 // why, when the arguments or the bundled apworld are unusable.
-// The apworld and its .sigstore.json bundle come from the archipelia/ folder next to the game.
+// The apworld and its Sigstore bundle come from the archipelia/ folder next to the game, through the builds manifest
+// oot_soh.apworld.json (the build for the client's Archipelago version).
 // When a seat was saved for this same address and code (CVars in LobbyCVars.h), the join resumes it with the saved
 // member token instead of joining as a new member.
 bool Start(const std::string& address, const std::string& code, const std::string& slot, const std::string& yaml,

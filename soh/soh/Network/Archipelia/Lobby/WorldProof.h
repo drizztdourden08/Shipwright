@@ -1,8 +1,8 @@
 #pragma once
 
-// The world entry of `hello`: the apworld the game ships in its archipelia/ folder, its SHA-256, and the Sigstore
-// bundle (`<apworld>.sigstore.json`, GitHub artifact attestation of the file) that proves the bytes come from our
-// release workflow. The game name, the module and the world version are read from the apworld's own archipelago.json,
+// The world entry of `hello`: the apworld the game ships in its archipelia/ folder (picked through the builds manifest
+// oot_soh.apworld.json), its SHA-256, and the Sigstore bundle (named by the manifest, GitHub artifact attestation of
+// the file) that proves the bytes come from our release workflow. The game name, the module and the world version are read from the apworld's own archipelago.json,
 // so they cannot drift from the file that is uploaded. No bundle = no proof: the member is "unlisted" on the server.
 
 #ifdef __cplusplus
@@ -25,8 +25,10 @@ struct LoadedWorld {
     std::string proofError; // a bundle was there but unusable (not JSON), empty otherwise
 };
 
-// Looks in `archipeliaDir` for oot_soh.apworld, else the first *.apworld by name.
-LoadedWorld LoadBundledWorld(const std::filesystem::path& archipeliaDir);
+// Reads `archipeliaDir`/oot_soh.apworld.json (the client-kit builds manifest), takes the build whose archipelagoVersion
+// is `archipelagoVersion`, loads its `file` and checks the file against the manifest's sha256, then loads its `bundle`
+// when that file exists (else the world is unproven). Missing manifest, build or file set `error`.
+LoadedWorld LoadBundledWorld(const std::filesystem::path& archipeliaDir, const std::string& archipelagoVersion);
 
 // archipelago.json of an apworld held in memory. false (and `error`) when the zip or the manifest is unreadable.
 struct WorldManifest {

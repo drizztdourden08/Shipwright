@@ -9,9 +9,6 @@ namespace Archipelia {
 // goes through ArchipeliaService, so the CVars (Options/ApCVars.h) stay the single source of the fields.
 void DrawServerPanel();
 
-// Lobby mode is not implemented yet: a placeholder text.
-void DrawLobbyPlaceholder();
-
 } // namespace Archipelia
 
 #endif // __cplusplus

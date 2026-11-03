@@ -210,7 +210,7 @@ bool Start(const std::string& address, const std::string& code, const std::strin
         return false;
     }
 
-    const LoadedWorld world = LoadBundledWorld(ArchipeliaDir());
+    const LoadedWorld world = LoadBundledWorld(ArchipeliaDir(), kClientArchipelagoVersion);
     if (!world.found) {
         sError = world.error;
         return false;
