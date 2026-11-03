@@ -10,6 +10,7 @@
 
 #include "soh/Network/Archipelia/Archipelago/ApClient.h"
 #include "soh/Network/Archipelia/ArchipeliaService.h"
+#include "soh/Network/Archipelia/Gui/ApServerPanel.h"
 #include "soh/Network/Archipelia/Gui/LobbyProgressLog.h"
 #include "soh/Network/Archipelia/Gui/OptionsState.h"
 #include "soh/Network/Archipelia/Lobby/LobbyCVars.h"
@@ -306,6 +307,7 @@ void DrawLobbyPanel() {
     if (view.phase == LobbyPhase::Started) {
         Spacer(4.0f);
         DrawRoomConnection();
+        DrawSeedBanner();
     }
     Spacer(4.0f);
     DrawLog();

@@ -7,7 +7,8 @@
 //   * SaveManager init function: every InitFile resets the state to unbound.
 //   * SaveManager load function: fills the state from the "archipelia" section (no section: stays unbound).
 //   * OnLoadGame: when the file is unbound and a seed built by ApSeedBuilder is pending and its hash equals the hash of
-//     the loaded Randomizer file, the file is bound to that room and its section is written at once. Then
+//     the loaded Randomizer file, the file is bound to that room and its section is written at once. A file that is
+//     already bound drops the pending seed (the player chose an existing AP file). Then
 //     ShipInit::Init("IS_ARCHIPELIA") lets everything keyed on ApSave::IsBound() register or unregister.
 //   * First OnPlayerUpdate of a bound file: check the running connection against the save, or auto connect.
 //   * onSlotConnected: refuses a room seed or slot name that differs from the save.
@@ -201,6 +202,8 @@ void HandleLoadGame(int32_t fileNum) {
     sStatus.clear();
     if (!sState.bound) {
         BindToPending(fileNum);
+    } else {
+        ApSeedBuilder::ClearPending(); // an existing AP file was chosen: the room is that file's, not a prepared seed's
     }
     sJustLoaded = sState.bound;
     ShipInit::Init("IS_ARCHIPELIA");

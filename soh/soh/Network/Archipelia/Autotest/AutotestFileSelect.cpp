@@ -8,7 +8,8 @@
 //
 //   1. ApSeedBuilder::Build(snapshot)       what the "Prepare seed" button does; sets SetSpoilerLoaded(true). It runs
 //                                           in the same frame as step 3, because FileChoose_UpdateRandomizer (main
-//                                           menu) clears the spoiler flag when no spoiler file exists.
+//                                           menu) clears the spoiler flag when no spoiler file exists. A human gets
+//                                           the same result over several frames from ApFileSelect.cpp.
 //   2. Save_DeleteFile(slot) if occupied    the Erase menu (overwrite the slot)
 //      playerName = "Link"                  FileChoose_UpdateMainMenu on an empty slot (default name option)
 //      questType[slot] = QUEST_RANDOMIZER   FileChoose_UpdateQuestMenu, and gSaveContext.ship.quest.id like it
