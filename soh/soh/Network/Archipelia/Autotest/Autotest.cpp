@@ -12,7 +12,7 @@
 //          ArchipeliaService Server mode + Connect (server).
 //   file   AutotestFileSelect.cpp, as soon as File Select's main menu is idle and the AP snapshot is ready.
 //   report every frame the stage is recomputed; the result file is written on every stage change and once per second
-//          (SaveManager::WriteFileSafely: temp file + rename). The command file is polled once per second.
+//          (ReplaceFile: temp file + replace, retried while the harness holds the file). The command file is polled once per second.
 //   end    "quit" -> stage done; any failure or the timeout -> stage failed. Both write the result, then close the
 //          window (the normal exit path, DeinitOTR). Nothing saves the game file on the way out.
 #include "Autotest.h"
@@ -296,7 +296,9 @@ void WriteResult() {
     }
     result["error"] = sError.empty() ? Json(nullptr) : Json(sError);
     result["time"] = UtcNow();
-    SaveManager::WriteFileSafely(sConfig.resultPath, result.dump(2)); // logs and keeps the old file on failure
+    // Retries the replace (the harness may hold the file open); on failure it logs, keeps the old file and the next
+    // write (at most a second away) tries again.
+    ReplaceFile(sConfig.resultPath, result.dump(2));
 }
 
 void PollCommand() {
@@ -397,6 +399,7 @@ void InitAutotest() {
         InstallFileSelect(sConfig.saveSlot);
     }
     GameInteractor::Instance->RegisterGameHook<GameInteractor::OnGameFrameUpdate>(OnFrame);
+    InstallDeathMenuHook();
 }
 
 RegisterShipInitFunc sInitFunc(InitAutotest);

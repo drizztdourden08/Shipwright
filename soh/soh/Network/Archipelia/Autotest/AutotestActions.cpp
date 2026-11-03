@@ -11,6 +11,8 @@
 //          starting item).
 //   die    Sets health to 0 once Link is free, as ApGameBridge::PollDeathIn does for a received DeathLink. The game
 //          then runs its normal death; the bridge sees the game over state and sends the DeathLink by itself.
+//          The death menu that follows (also after an incoming DeathLink) is answered by AnswerDeathMenu: No to "Save?",
+//          Yes to "Continue?", so Link respawns and the game over state returns to inactive.
 //   goal   Calls ApGameBridge::Impl::ReachGoal, the function the Ganon defeat and the credits scene call; it sends
 //          ClientStatus GOAL once per connect.
 //
@@ -137,7 +139,38 @@ void WatchDeath() {
     sDying = dying;
 }
 
+// Death menu. After the game over, GameOverContext sits in GAMEOVER_DEATH_MENU and KaleidoScope_Update (pauseCtx.state)
+// waits for A on play->state.input[0], first on "Save?" (state 0xE: promptChoice 0 = Yes saves, nonzero = No goes on),
+// then on "Continue?" (state 0x10: promptChoice 0 = Yes, which respawns at 0x11; nonzero quits to the title). The
+// kaleido code reads input->press.button, which PadMgr_RequestPadData overwrites at the start of every frame, so the
+// press is added at OnGameStateMainStart (after that read, before Play_Update), the way PauseBufferInputs does. It is
+// the same input a button press produces, for one frame. Nothing is saved: "Save?" is answered No.
+constexpr int16_t kPauseDeathSave = 0xE;     // "Save?"
+constexpr int16_t kPauseDeathContinue = 0x10; // "Continue?"
+
+void AnswerDeathMenu() {
+    if (!ApGameBridge::Impl::InGame() || gPlayState == nullptr ||
+        gPlayState->gameOverCtx.state != GAMEOVER_DEATH_MENU) {
+        return;
+    }
+    PauseContext* pauseCtx = &gPlayState->pauseCtx;
+    if (pauseCtx->state == kPauseDeathSave) {
+        pauseCtx->promptChoice = 4; // No (the value the cursor takes): the cursor stays where the player would put it before pressing A
+    } else if (pauseCtx->state == kPauseDeathContinue) {
+        pauseCtx->promptChoice = 0; // Yes
+    } else {
+        return;
+    }
+    gPlayState->state.input[0].press.button |= BTN_A;
+    SPDLOG_INFO("[Archipelia] autotest: death menu state {:#x}, pressing A on {}", static_cast<int>(pauseCtx->state),
+                pauseCtx->promptChoice == 0 ? "Yes (continue)" : "No (do not save)");
+}
+
 } // namespace
+
+void InstallDeathMenuHook() {
+    GameInteractor::Instance->RegisterGameHook<GameInteractor::OnGameStateMainStart>(AnswerDeathMenu);
+}
 
 bool HandleAction(const std::string& name) {
     if (name == "check") {

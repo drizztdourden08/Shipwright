@@ -52,6 +52,9 @@ std::filesystem::path Utf8Path(const std::string& text);
 // Path -> UTF-8 text for logs and messages (path::string() can throw on Windows).
 std::string PathText(const std::filesystem::path& path);
 bool ReadTextFile(const std::filesystem::path& file, std::string* text);
+// Writes `text` to `file` through file.temp and a replace, retrying the replace for a fraction of a second (on Windows
+// it fails while the harness has the file open). Returns false, after logging, when it gave up; the temp file is gone.
+bool ReplaceFile(const std::filesystem::path& file, const std::string& text);
 
 // ---- AutotestFileSelect.cpp
 // Registers the OnFileChooseMain hook that, once the AP snapshot is ready, builds the seed, creates a Randomizer file
@@ -74,6 +77,9 @@ bool HandleAction(const std::string& name);
 // Every frame (Autotest.cpp OnFrame): puts the DeathLink tap in front of ApGameBridge's callback, runs the queued
 // actions, and watches the death state to tell a death we caused from one that came in over DeathLink.
 void TickActions();
+// Registers the OnGameStateMainStart hook that answers the death menu ("Save?" -> No, "Continue?" -> Yes) by adding an
+// A press to controller 0's input for that frame. Call once, only when the autotest is active.
+void InstallDeathMenuHook();
 // Result fields of the actions (checkCollected, deathKilled, deathReceived, deathApplied, deathSource, dying,
 // goalTriggered, actionError), merged into the result by BuildResult.
 Json ActionsResult();

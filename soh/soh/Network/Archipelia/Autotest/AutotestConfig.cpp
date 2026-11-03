@@ -1,8 +1,22 @@
 // Archipelia autotest: config file (docs/archipelia/AUTOTEST.md, "Config"). Written by the harness, read once at boot.
 #include "Autotest.h"
 
+#include <chrono>
 #include <fstream>
 #include <sstream>
+#include <thread>
+
+#include <spdlog/spdlog.h>
+
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 namespace Archipelia::Autotest {
 
@@ -52,6 +66,52 @@ bool ReadTextFile(const std::filesystem::path& file, std::string* text) {
     buffer << in.rdbuf();
     *text = buffer.str();
     return true;
+}
+
+bool ReplaceFile(const std::filesystem::path& file, const std::string& text) {
+    constexpr int kAttempts = 10;
+    constexpr std::chrono::milliseconds kDelay(25);
+    try {
+        std::filesystem::path temp = file;
+        temp += ".temp";
+        {
+            std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+            out.write(text.data(), static_cast<std::streamsize>(text.size()));
+            out.flush();
+            if (!out) {
+                SPDLOG_WARN("[Archipelia] autotest: cannot write {}", PathText(temp));
+                return false;
+            }
+        }
+        std::string lastError;
+        for (int attempt = 0; attempt < kAttempts; attempt++) {
+#ifdef _WIN32
+            // Fails with ERROR_ACCESS_DENIED / ERROR_SHARING_VIOLATION while a reader has the target open without
+            // FILE_SHARE_DELETE; the reader lets go within moments, so wait and try again.
+            if (MoveFileExW(temp.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0) {
+                return true;
+            }
+            lastError = "error " + std::to_string(GetLastError());
+#else
+            std::error_code ec;
+            std::filesystem::rename(temp, file, ec);
+            if (!ec) {
+                return true;
+            }
+            lastError = ec.message();
+#endif
+            if (attempt + 1 < kAttempts) {
+                std::this_thread::sleep_for(kDelay);
+            }
+        }
+        SPDLOG_WARN("[Archipelia] autotest: cannot replace {} after {} tries ({}); next write tries again",
+                    PathText(file), kAttempts, lastError);
+        std::error_code ec;
+        std::filesystem::remove(temp, ec);
+    } catch (const std::exception& e) {
+        SPDLOG_WARN("[Archipelia] autotest: writing {} failed: {}", PathText(file), e.what());
+    }
+    return false;
 }
 
 bool LoadConfig(const std::filesystem::path& file, Config* config, std::string* error) {
