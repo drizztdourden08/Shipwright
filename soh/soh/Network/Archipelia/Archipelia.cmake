@@ -1,0 +1,81 @@
+# Archipelia: dependencies of the Archipelago client (apclientpp, wswrap, websocketpp, standalone asio, OpenSSL).
+#
+# Included from soh/CMakeLists.txt once the target (${PROJECT_NAME}) is defined and linked. See
+# docs/archipelia/TRANSPORT.md for the choices. Summary:
+#   - the four header-only libraries are fetched at pinned commit SHAs; SOURCE_SUBDIR points to a directory that does
+#     not exist, so FetchContent_MakeAvailable only downloads (no add_subdirectory, no CMP0169 warning, no test targets)
+#   - AP_NO_SCHEMA drops apclientpp's valijson dependency, ASIO_STANDALONE drops boost
+#   - OpenSSL (static when the platform has static libraries) is needed for wss://. On Windows it comes from vcpkg
+#     (root CMakeLists.txt, triplet x64-windows-static). zlib is needed by websocketpp's permessage-deflate.
+#   - networking/cacert.pem (Mozilla CA bundle, see networking/cacert.NOTICE.txt) is installed next to the game; the
+#     client passes it to wswrap as the CA store.
+
+include(FetchContent)
+
+FetchContent_Declare(
+    asio
+    GIT_REPOSITORY https://github.com/chriskohlhoff/asio.git
+    GIT_TAG 12e0ce9e0500bf0f247dbd1ae894272656456079 # asio-1-30-2
+    SOURCE_SUBDIR archipelia-header-only
+)
+# websocketpp was removed from vcpkg (microsoft/vcpkg#42678), so it is fetched. This commit already has the C++20
+# constructor fixes of zaphoyd/websocketpp#991, no patch step is needed.
+FetchContent_Declare(
+    websocketpp
+    GIT_REPOSITORY https://github.com/zaphoyd/websocketpp.git
+    GIT_TAG bce258674b2d544f981da4bf149244a76e8126c9
+    SOURCE_SUBDIR archipelia-header-only
+)
+FetchContent_Declare(
+    wswrap
+    GIT_REPOSITORY https://github.com/black-sliver/wswrap.git
+    GIT_TAG d0505e0ec53a26743f11051949a0dc66bcf44951
+    SOURCE_SUBDIR archipelia-header-only
+)
+FetchContent_Declare(
+    apclientpp
+    GIT_REPOSITORY https://github.com/black-sliver/apclientpp.git
+    GIT_TAG 7f33a3849887983378258c2fe8fc3887f687c430
+    SOURCE_SUBDIR archipelia-header-only
+)
+FetchContent_MakeAvailable(asio websocketpp wswrap apclientpp)
+
+target_include_directories(${PROJECT_NAME} SYSTEM PRIVATE
+    ${asio_SOURCE_DIR}/asio/include
+    ${websocketpp_SOURCE_DIR}
+    ${wswrap_SOURCE_DIR}/include
+    ${apclientpp_SOURCE_DIR}
+)
+target_compile_definitions(${PROJECT_NAME} PRIVATE ASIO_STANDALONE AP_NO_SCHEMA)
+
+if(MSVC)
+    # websocketpp and asio test __cplusplus, which MSVC reports as 199711L unless this is set
+    target_compile_options(${PROJECT_NAME} PRIVATE /Zc:__cplusplus)
+endif()
+
+# TLS. Prefer static libraries, fall back to shared ones (Fedora ships no libssl.a).
+set(OPENSSL_USE_STATIC_LIBS ON)
+find_package(OpenSSL QUIET)
+if(NOT OPENSSL_FOUND)
+    set(OPENSSL_USE_STATIC_LIBS OFF)
+    find_package(OpenSSL REQUIRED)
+endif()
+find_package(ZLIB REQUIRED)
+target_link_libraries(${PROJECT_NAME} PRIVATE OpenSSL::SSL OpenSSL::Crypto ZLIB::ZLIB)
+if(WIN32)
+    target_link_libraries(${PROJECT_NAME} PRIVATE crypt32 ws2_32)
+endif()
+
+# CA bundle, loaded by ApClient from networking/cacert.pem in the app directories.
+set(ARCHIPELIA_CACERT ${CMAKE_CURRENT_LIST_DIR}/networking/cacert.pem)
+if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    install(FILES ${ARCHIPELIA_CACERT} DESTINATION ../Resources/networking COMPONENT ship)
+elseif(NOT CMAKE_SYSTEM_NAME MATCHES "NintendoSwitch|CafeOS")
+    install(FILES ${ARCHIPELIA_CACERT} DESTINATION ./networking COMPONENT ship)
+    # development builds run from the build output directory
+    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:${PROJECT_NAME}>/networking
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ARCHIPELIA_CACERT}
+                $<TARGET_FILE_DIR:${PROJECT_NAME}>/networking/cacert.pem
+    )
+endif()

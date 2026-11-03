@@ -21,3 +21,6 @@ ports:
     select: [ universal ]
   - name: libvorbis
     select: [ universal ]
+  # Archipelia: TLS for the Archipelago client
+  - name: openssl
+    select: [ universal ]

@@ -774,6 +774,9 @@ else()
     target_link_libraries(${PROJECT_NAME} PRIVATE "${ADDITIONAL_LIBRARY_DEPENDENCIES}")
 endif()
 
+# Archipelia
+include(${CMAKE_CURRENT_SOURCE_DIR}/soh/Network/Archipelia/Archipelia.cmake)
+
 if(CMAKE_SYSTEM_NAME MATCHES "NintendoSwitch")
 
 nx_generate_nacp(Ship.nacp
