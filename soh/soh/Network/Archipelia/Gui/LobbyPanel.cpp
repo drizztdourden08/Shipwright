@@ -1,5 +1,6 @@
 #include "LobbyPanel.h"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -12,6 +13,7 @@
 #include "soh/Network/Archipelia/ArchipeliaService.h"
 #include "soh/Network/Archipelia/Gui/ApServerPanel.h"
 #include "soh/Network/Archipelia/Gui/LobbyProgressLog.h"
+#include "soh/Network/Archipelia/Gui/LobbySummary.h"
 #include "soh/Network/Archipelia/Gui/OptionsState.h"
 #include "soh/Network/Archipelia/Lobby/LobbyCVars.h"
 #include "soh/Network/Archipelia/Lobby/LobbyMessages.h"
@@ -194,12 +196,15 @@ void DrawRoomConnection() {
     }
 }
 
+// Sized to what is in it (3 to 10 lines), so a short log leaves no empty box behind.
 void DrawLog() {
-    ImGui::TextUnformatted("Progress");
-    if (ImGui::BeginChild("##ApLobbyLog", ImVec2(0, ImGui::GetTextLineHeightWithSpacing() * 8.0f), true)) {
-        if (sLog.lines.empty()) {
-            ImGui::TextDisabled("Nothing yet. Press Join lobby.");
-        }
+    ImGui::SeparatorText("Progress");
+    if (sLog.lines.empty()) {
+        ImGui::TextDisabled("Nothing yet. Press Join lobby.");
+        return;
+    }
+    const float lines = std::clamp(static_cast<float>(sLog.lines.size()) + 0.6f, 3.0f, 10.0f);
+    if (ImGui::BeginChild("##ApLobbyLog", ImVec2(0, ImGui::GetTextLineHeightWithSpacing() * lines), true)) {
         for (const LogLine& line : sLog.lines) {
             const bool ok = line.mark == LogMark::Ok;
             ImGui::TextColored(ok ? kGreen : (line.mark == LogMark::Wait ? kYellow : kRed), "%s",
@@ -258,6 +263,9 @@ void DrawLobbyPanel() {
     Follow(sSlot, CVAR_ARCHIPELIA_SLOT_NAME, CVAR_ARCHIPELIA_SLOT_NAME_DEFAULT);
 
     DrawSteps(view);
+    if (view.phase == LobbyPhase::Started) {
+        DrawRoomSummary(view);
+    }
     DrawStatusHeader(view);
     const std::string error = LobbyMode::LastError();
     if (!error.empty() && view.phase != LobbyPhase::Failed) {
@@ -267,12 +275,17 @@ void DrawLobbyPanel() {
     }
     ImGui::Separator();
 
-    DrawField("Server", "##ApLobbyAddress", sAddress, CVAR_LOBBY_ADDRESS, active, "host:38290 (port is optional)");
-    DrawField("Lobby code", "##ApLobbyCode", sCode, CVAR_LOBBY_CODE, active, "K7QM-4XT2");
-    DrawField("Display name", "##ApLobbyDisplay", sDisplay, CVAR_LOBBY_DISPLAY_NAME, active,
-              "Shown to the other members (empty = slot name)");
-    DrawField("Slot name", "##ApLobbySlot", sSlot, CVAR_ARCHIPELIA_SLOT_NAME, active,
-              "Your slot in the multiworld (shared with the Options page)");
+    if (active) {
+        // The session runs with these values; they are shown, not edited.
+        DrawSessionValues(sAddress.text, sCode.text, sDisplay.text, sSlot.text);
+    } else {
+        DrawField("Server", "##ApLobbyAddress", sAddress, CVAR_LOBBY_ADDRESS, false, "host:38290 (port is optional)");
+        DrawField("Lobby code", "##ApLobbyCode", sCode, CVAR_LOBBY_CODE, false, "K7QM-4XT2");
+        DrawField("Display name", "##ApLobbyDisplay", sDisplay, CVAR_LOBBY_DISPLAY_NAME, false,
+                  "Shown to the other members (empty = slot name)");
+        DrawField("Slot name", "##ApLobbySlot", sSlot, CVAR_ARCHIPELIA_SLOT_NAME, false,
+                  "Your slot in the multiworld (shared with the Options page)");
+    }
     Spacer(4.0f);
 
     const PlayerYamlResult& yaml = options.Preview();
@@ -311,6 +324,7 @@ void DrawLobbyPanel() {
     }
     Spacer(4.0f);
     DrawLog();
+    Spacer(2.0f);
     ImGui::TextDisabled("Safe to close SoH. Joining again resumes this seat.");
 }
 

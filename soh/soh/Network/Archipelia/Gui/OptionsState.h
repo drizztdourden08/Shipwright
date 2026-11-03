@@ -41,6 +41,10 @@ class OptionsState {
     // Resets everything, then sets what the preset names. 'message' says what was left out.
     bool ApplyPreset(const std::string& presetName, std::string& message);
 
+    // The preset the current values are exactly equal to ("Custom" once a value differs from every preset, "Default"
+    // when they are the schema defaults). Recomputed only when the values changed.
+    const std::string& PresetLabel();
+
     std::string SlotName() const;
     void SetSlotName(const std::string& slot);
 
@@ -73,6 +77,10 @@ class OptionsState {
     uint32_t previewRevision_ = 0;
     std::string previewSlot_;
     bool previewValid_ = false;
+
+    std::string presetLabel_;
+    uint32_t presetRevision_ = 0;
+    bool presetValid_ = false;
 };
 
 } // namespace Archipelia

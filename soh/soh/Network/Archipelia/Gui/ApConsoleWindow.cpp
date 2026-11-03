@@ -1,5 +1,9 @@
 #include "ApConsoleWindow.h"
 
+#include <algorithm>
+#include <string>
+#include <vector>
+
 #include <libultraship/bridge/consolevariablebridge.h>
 #include <ship/Context.h>
 #include <ship/window/Window.h>
@@ -44,57 +48,105 @@ static ImVec4 ColorOf(ApTextColor color) {
     }
 }
 
-// Draws the coloured nodes of one console line as a single word-wrapped paragraph. A node can start in the middle of
-// a line, so a plain TextWrapped per node would not work; each run is placed with SameLine(0, 0) instead.
-static void DrawLine(const ApConsoleLine& line) {
-    const float avail = ImGui::GetContentRegionAvail().x;
-    ImFont* font = ImGui::GetFont();
-    const float scale = ImGui::GetFontSize() / font->FontSize;
-    float x = 0.0f;
-    bool lineStart = true;
+namespace {
 
+struct Piece {
+    ImVec4 color;
+    std::string text;
+};
+
+// A run of characters with no space in it. It can span several coloured nodes (a name followed by "'s" in another
+// colour), and it is never broken apart unless it is wider than the whole window.
+struct Word {
+    std::vector<Piece> pieces;
+    float width = 0.0f;
+};
+
+std::vector<Word> SplitWords(const ApConsoleLine& line) {
+    std::vector<Word> words;
+    Word word;
+    auto endWord = [&]() {
+        if (!word.pieces.empty()) {
+            for (const Piece& piece : word.pieces) {
+                word.width += ImGui::CalcTextSize(piece.text.c_str()).x;
+            }
+            words.push_back(std::move(word));
+            word = Word();
+        }
+    };
     for (const ApTextNode& node : line.nodes) {
-        const char* p = node.text.c_str();
-        const char* end = p + node.text.size();
-        ImGui::PushStyleColor(ImGuiCol_Text, ColorOf(node.color));
-        while (p < end) {
-            if (lineStart) {
-                while (p < end && *p == ' ') {
-                    p++;
+        const ImVec4 color = ColorOf(node.color);
+        std::string run;
+        for (const char c : node.text) {
+            if (c == ' ' || c == '\t' || c == '\n' || c == '\r') {
+                if (!run.empty()) {
+                    word.pieces.push_back({ color, run });
+                    run.clear();
                 }
-                if (p >= end) {
-                    break;
-                }
-            }
-            const char* runEnd = font->CalcWordWrapPositionA(scale, p, end, avail - x);
-            if (runEnd <= p) {
-                if (!lineStart) {
-                    lineStart = true;
-                    x = 0.0f;
-                    continue;
-                }
-                runEnd = p + 1; // a single word wider than the window: break it anywhere
-                while (runEnd < end && (static_cast<unsigned char>(*runEnd) & 0xC0) == 0x80) {
-                    runEnd++;
-                }
-            }
-            if (!lineStart) {
-                ImGui::SameLine(0.0f, 0.0f);
-            }
-            ImGui::TextUnformatted(p, runEnd);
-            x += ImGui::CalcTextSize(p, runEnd).x;
-            lineStart = false;
-            p = runEnd;
-            if (p < end) { // the rest goes to the next line
-                lineStart = true;
-                x = 0.0f;
+                endWord();
+            } else {
+                run += c;
             }
         }
-        ImGui::PopStyleColor();
+        if (!run.empty()) {
+            word.pieces.push_back({ color, run });
+        }
     }
-    if (line.nodes.empty()) {
-        ImGui::NewLine();
+    endWord();
+    return words;
+}
+
+} // namespace
+
+// Draws the coloured nodes of one console line as a single paragraph wrapped at word boundaries: words are laid out
+// left to right and a word that does not fit moves to the next row whole. Only a word wider than the window is broken,
+// at a character.
+static void DrawLine(const ApConsoleLine& line) {
+    const float avail = std::max(ImGui::GetContentRegionAvail().x, 1.0f);
+    const float rowHeight = ImGui::GetTextLineHeight();
+    const float spaceWidth = ImGui::CalcTextSize(" ").x;
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    ImDrawList* drawList = ImGui::GetWindowDrawList();
+    float x = 0.0f;
+    float y = 0.0f;
+
+    auto put = [&](const ImVec4& color, const char* begin, const char* end) {
+        drawList->AddText(ImVec2(origin.x + x, origin.y + y), ImGui::ColorConvertFloat4ToU32(color), begin, end);
+    };
+    for (const Word& word : SplitWords(line)) {
+        if (x > 0.0f && x + spaceWidth + word.width > avail) {
+            x = 0.0f;
+            y += rowHeight;
+        } else if (x > 0.0f) {
+            x += spaceWidth;
+        }
+        if (word.width <= avail) {
+            for (const Piece& piece : word.pieces) {
+                put(piece.color, piece.text.c_str(), piece.text.c_str() + piece.text.size());
+                x += ImGui::CalcTextSize(piece.text.c_str()).x;
+            }
+            continue;
+        }
+        for (const Piece& piece : word.pieces) { // too long for any row: break it between characters
+            const char* p = piece.text.c_str();
+            const char* end = p + piece.text.size();
+            while (p < end) {
+                const char* next = p + 1;
+                while (next < end && (static_cast<unsigned char>(*next) & 0xC0) == 0x80) {
+                    next++;
+                }
+                const float charWidth = ImGui::CalcTextSize(p, next).x;
+                if (x > 0.0f && x + charWidth > avail) {
+                    x = 0.0f;
+                    y += rowHeight;
+                }
+                put(piece.color, p, next);
+                x += charWidth;
+                p = next;
+            }
+        }
     }
+    ImGui::Dummy(ImVec2(avail, y + rowHeight));
 }
 
 void ApConsoleWindow::DrawLines() {
@@ -143,9 +195,24 @@ void ApConsoleWindow::Submit() {
     mStickToBottom = true;
 }
 
+// First time: the lower left corner, 45% of the width and 30% of the height, which leaves the HUD uncovered. After
+// the player has moved or resized it, ImGui's own ini entry wins (the sizes are only used when there is none).
+void ApConsoleWindow::Draw() {
+    if (!IsVisible()) {
+        return;
+    }
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    const float margin = 12.0f;
+    ImGui::SetNextWindowPos(ImVec2(viewport->Pos.x + margin, viewport->Pos.y + viewport->Size.y - margin),
+                            ImGuiCond_FirstUseEver, ImVec2(0.0f, 1.0f));
+    ImGui::SetNextWindowSize(ImVec2(std::max(360.0f, viewport->Size.x * 0.45f), std::max(180.0f, viewport->Size.y * 0.30f)),
+                             ImGuiCond_FirstUseEver);
+    GuiWindow::Draw();
+}
+
 void ApConsoleWindow::DrawElement() {
     const float footer = ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y;
-    if (ImGui::BeginChild("##ApConsoleLines", ImVec2(0, -footer), true, ImGuiWindowFlags_HorizontalScrollbar)) {
+    if (ImGui::BeginChild("##ApConsoleLines", ImVec2(0, -footer), true)) {
         DrawLines();
     }
     ImGui::EndChild();
@@ -174,7 +241,7 @@ static void RegisterApConsoleWindow() {
     if (sWindow != nullptr) {
         return;
     }
-    sWindow = std::make_shared<ApConsoleWindow>(CVAR_AP_WINDOW_CONSOLE, "Archipelia Console", ImVec2(620, 360));
+    sWindow = std::make_shared<ApConsoleWindow>(CVAR_AP_WINDOW_CONSOLE, "Archipelia Console", ImVec2(-1, -1));
     Ship::Context::GetRawInstance()->GetWindow()->GetGui()->AddGuiWindow(sWindow);
 }
 

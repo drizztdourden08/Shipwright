@@ -8,6 +8,8 @@
 #include <vector>
 
 #include "soh/OTRGlobals.h"
+#include "soh/Network/Archipelia/Gui/GuiText.h"
+#include "soh/Network/Archipelia/Gui/OptionsRow.h"
 #include "soh/SohGui/SohGui.hpp"
 #include "soh/SohGui/UIWidgets.hpp"
 
@@ -25,8 +27,15 @@ static void ShowRowError(const std::string& key) {
     }
 }
 
-// Applies an edit and records or clears the row's error.
-static bool ApplyEdit(OptionsState& state, const OptionDef& def, const Json& value) {
+void SetRowError(const std::string& key, const std::string& error) {
+    sRowErrors[key] = error;
+}
+
+void ClearRowError(const std::string& key) {
+    sRowErrors.erase(key);
+}
+
+bool ApplyEdit(OptionsState& state, const OptionDef& def, const Json& value) {
     std::string error;
     if (state.SetValue(def.key, value, error)) {
         sRowErrors.erase(def.key);
@@ -36,20 +45,47 @@ static bool ApplyEdit(OptionsState& state, const OptionDef& def, const Json& val
     return false;
 }
 
-// Label text safe to hand to the widgets that treat it as a printf format.
-static std::string FormatSafe(const std::string& text) {
-    std::string out;
-    for (char c : text) {
-        out += c;
-        if (c == '%') {
-            out += '%';
-        }
+std::string OptionTitle(const OptionDef& def) {
+    return def.displayName.empty() ? def.key : def.displayName;
+}
+
+void DrawHelpLine(const OptionDef& def) {
+    const std::string help = FirstLine(def.description);
+    if (help.empty()) {
+        return;
     }
-    return out;
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    EllipsisText(help, def.description == help ? std::string() : def.description);
+    ImGui::PopStyleColor();
+}
+
+void DrawRowTitle(const OptionDef& def, const std::string& suffix) {
+    ImGui::TextUnformatted(OptionTitle(def).c_str());
+    if (!def.description.empty() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+        WrappedTooltip(def.description);
+    }
+    if (!suffix.empty()) {
+        ImGui::SameLine();
+        ImGui::TextDisabled("%s", suffix.c_str());
+    }
+    DrawHelpLine(def);
+}
+
+// "closed_as_child" -> "Closed as child": the label of a choice value, which the schema gives no display name.
+static std::string ChoiceLabel(const std::string& value) {
+    std::string label = value;
+    std::replace(label.begin(), label.end(), '_', ' ');
+    const size_t first = label.find_first_not_of(' ');
+    const size_t last = label.find_last_not_of(' ');
+    label = first == std::string::npos ? value : label.substr(first, last - first + 1);
+    if (!label.empty()) {
+        label[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(label[0])));
+    }
+    return label;
 }
 
 static std::string Label(const OptionDef& def) {
-    return (def.displayName.empty() ? def.key : def.displayName) + "##" + def.key;
+    return OptionTitle(def) + "##" + def.key;
 }
 
 static int ResizeCallback(ImGuiInputTextCallbackData* data) {
@@ -82,10 +118,12 @@ bool InputMultiline(const char* id, std::string& text, const ImVec2& size, bool 
 static bool DrawToggle(const OptionDef& def, OptionsState& state) {
     const Json* stored = state.Values().Get(def.key);
     bool checked = stored != nullptr && stored->is_boolean() && stored->get<bool>();
+    bool changed = false;
     if (Checkbox(Label(def).c_str(), &checked, CheckboxOptions().Tooltip(def.description).Color(THEME_COLOR))) {
-        return ApplyEdit(state, def, Json(checked));
+        changed = ApplyEdit(state, def, Json(checked));
     }
-    return false;
+    DrawHelpLine(def);
+    return changed;
 }
 
 static bool DrawChoice(const OptionDef& def, OptionsState& state) {
@@ -95,7 +133,8 @@ static bool DrawChoice(const OptionDef& def, OptionsState& state) {
     std::vector<std::string> names;
     for (const OptionChoice& choice : def.choices) {
         // The combobox hides entries of one character, so short names get a trailing space.
-        names.push_back(choice.value.size() > 1 ? choice.value : choice.value + " ");
+        const std::string label = ChoiceLabel(choice.value);
+        names.push_back(label.size() > 1 ? label : label + " ");
     }
     int32_t index = 0;
     const Json* stored = state.Values().Get(def.key);
@@ -107,8 +146,10 @@ static bool DrawChoice(const OptionDef& def, OptionsState& state) {
             }
         }
     }
-    if (Combobox<int32_t>(Label(def), &index, names,
-                          ComboboxOptions().Tooltip(def.description).Color(THEME_COLOR))) {
+    DrawRowTitle(def);
+    if (Combobox<int32_t>("##" + def.key, &index, names,
+                          ComboboxOptions().Tooltip(def.description).Color(THEME_COLOR).LabelPosition(
+                              LabelPositions::None))) {
         return ApplyEdit(state, def, Json(def.choices[index].value));
     }
     return false;
@@ -132,8 +173,9 @@ static bool DrawRange(const OptionDef& def, OptionsState& state) {
     // TODO: the schema has no named values for ranges yet (Archipelago's "special range names"); when it does,
     // list them under the slider and let a click set the matching number.
     IntSliderOptions options = IntSliderOptions().Min(low).Max(high).Step(1).Tooltip(def.description).Color(THEME_COLOR);
-    if (SliderInt((FormatSafe(def.displayName.empty() ? def.key : def.displayName) + "##" + def.key).c_str(), &value,
-                  options)) {
+    options.labelPosition = LabelPositions::None;
+    DrawRowTitle(def);
+    if (SliderInt(("##" + def.key).c_str(), &value, options)) {
         return ApplyEdit(state, def, Json(static_cast<int64_t>(value)));
     }
     return false;
@@ -142,175 +184,14 @@ static bool DrawRange(const OptionDef& def, OptionsState& state) {
 static bool DrawTextOption(const OptionDef& def, OptionsState& state) {
     const Json* stored = state.Values().Get(def.key);
     std::string text = stored != nullptr && stored->is_string() ? stored->get<std::string>() : "";
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted((def.displayName.empty() ? def.key : def.displayName).c_str());
-    Tooltip(def.description);
+    DrawRowTitle(def);
     InputOptions options = InputOptions().Tooltip(def.description).Color(THEME_COLOR);
     options.Size(ImVec2(ImGui::GetFontSize() * 20.0f, 0));
+    options.labelPosition = LabelPositions::None;
     if (InputString(("##" + def.key).c_str(), &text, options)) {
         return ApplyEdit(state, def, Json(text));
     }
     return false;
-}
-
-// Per dict option: the text in the edit box and the value it was last synced with.
-struct DictEditState {
-    std::string text;
-    std::string synced;
-};
-static std::unordered_map<std::string, DictEditState> sDictEdits;
-
-static std::string DictSummary(const Json* value) {
-    if (value == nullptr || !value->is_object()) {
-        return "(no value)";
-    }
-    if (value->empty()) {
-        return "{} (empty)";
-    }
-    std::string summary = value->dump();
-    if (summary.size() > 90) {
-        summary = summary.substr(0, 87) + "...";
-    }
-    return summary;
-}
-
-static bool DrawDict(const OptionDef& def, OptionsState& state) {
-    bool changed = false;
-    const Json* stored = state.Values().Get(def.key);
-    ImGui::TextUnformatted((def.displayName.empty() ? def.key : def.displayName).c_str());
-    Tooltip(def.description);
-    ImGui::TextDisabled("%s", DictSummary(stored).c_str());
-    if (ImGui::TreeNode(("Edit as text##" + def.key).c_str())) {
-        DictEditState& edit = sDictEdits[def.key];
-        const std::string current = stored != nullptr ? stored->dump(2) : "{}";
-        // Follow changes made elsewhere (preset, import, reset) unless the box is being typed in.
-        if (edit.synced != current && !ImGui::IsAnyItemActive()) {
-            edit.text = current;
-            edit.synced = current;
-            sRowErrors.erase(def.key);
-        }
-        if (InputMultiline(("##edit" + def.key).c_str(), edit.text, ImVec2(-1, ImGui::GetTextLineHeight() * 6), false,
-                           true)) {
-            Json parsed;
-            std::string error;
-            if (!ParseJsonText(edit.text, def.key.c_str(), parsed, error)) {
-                sRowErrors[def.key] = error;
-            } else if (ApplyEdit(state, def, parsed)) {
-                const Json* applied = state.Values().Get(def.key);
-                edit.synced = applied != nullptr ? applied->dump(2) : "{}";
-                changed = true;
-            }
-        }
-        ImGui::TreePop();
-    }
-    return changed;
-}
-
-// Per set or list option: the text in its filter box.
-static std::unordered_map<std::string, std::string> sNameFilters;
-
-static std::string Lowered(std::string text) {
-    std::transform(text.begin(), text.end(), text.begin(),
-                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return text;
-}
-
-static bool ListHas(const Json* list, const std::string& name) {
-    if (list == nullptr || !list->is_array()) {
-        return false;
-    }
-    return std::any_of(list->begin(), list->end(),
-                       [&](const Json& item) { return item.is_string() && item.get<std::string>() == name; });
-}
-
-// The list after every name in 'touched' was selected or (when 'select' is false) cleared. A set is rebuilt in the
-// order of the row's names; a list keeps the order it has and gains new names at the end.
-static Json WithNames(const OptionDef& def, const Json* stored, const std::vector<std::string>& touched, bool select) {
-    Json kept = Json::array();
-    if (stored != nullptr && stored->is_array()) {
-        for (const Json& item : *stored) {
-            const bool cleared = !select && item.is_string() &&
-                                 std::find(touched.begin(), touched.end(), item.get<std::string>()) != touched.end();
-            if (!cleared) {
-                kept.push_back(item);
-            }
-        }
-    }
-    for (const std::string& name : touched) {
-        if (select && !ListHas(&kept, name)) {
-            kept.push_back(name);
-        }
-    }
-    if (def.kind != OptionKind::Set) {
-        return kept;
-    }
-    Json ordered = Json::array();
-    for (const std::string& name : def.names) {
-        if (ListHas(&kept, name)) {
-            ordered.push_back(name);
-        }
-    }
-    return ordered;
-}
-
-// A set or list: a filter box, buttons for the names shown, and a scrollable checklist of every allowed name.
-static bool DrawNameList(const OptionDef& def, OptionsState& state) {
-    const Json* stored = state.Values().Get(def.key);
-    const size_t count = stored != nullptr && stored->is_array() ? stored->size() : 0;
-    ImGui::TextUnformatted((def.displayName.empty() ? def.key : def.displayName).c_str());
-    Tooltip(def.description);
-    ImGui::SameLine();
-    ImGui::TextDisabled("%zu of %zu selected", count, def.names.size());
-
-    std::string& filter = sNameFilters[def.key];
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Filter");
-    ImGui::SameLine();
-    InputOptions filterOptions =
-        InputOptions().Tooltip("Show only the names that contain this text.").Color(THEME_COLOR);
-    filterOptions.Size(ImVec2(ImGui::GetFontSize() * 14.0f, 0));
-    InputString("##filter", &filter, filterOptions);
-
-    const std::string needle = Lowered(filter);
-    std::vector<size_t> shown;
-    for (size_t i = 0; i < def.names.size(); i++) {
-        if (needle.empty() || Lowered(def.names[i]).find(needle) != std::string::npos) {
-            shown.push_back(i);
-        }
-    }
-    std::vector<std::string> touched;
-    bool select = false;
-    ImGui::SameLine();
-    if (Button("Select shown", ButtonOptions().Size(Sizes::Inline).Color(THEME_COLOR))) {
-        select = true;
-        for (const size_t i : shown) {
-            touched.push_back(def.names[i]);
-        }
-    }
-    ImGui::SameLine();
-    if (Button("Clear shown", ButtonOptions().Size(Sizes::Inline).Color(THEME_COLOR))) {
-        for (const size_t i : shown) {
-            touched.push_back(def.names[i]);
-        }
-    }
-
-    if (ImGui::BeginChild("##names", ImVec2(0, ImGui::GetTextLineHeightWithSpacing() * 10.0f), true)) {
-        for (const size_t i : shown) {
-            bool on = ListHas(stored, def.names[i]);
-            const std::string label = def.names[i] + "##" + std::to_string(i);
-            if (Checkbox(label.c_str(), &on, CheckboxOptions().Color(THEME_COLOR))) {
-                select = on;
-                touched.assign(1, def.names[i]);
-            }
-        }
-        if (shown.empty()) {
-            ImGui::TextDisabled("No name matches the filter.");
-        }
-    }
-    ImGui::EndChild();
-
-    // Applied after the loop: the new value replaces the stored one the loop was reading.
-    return !touched.empty() && ApplyEdit(state, def, WithNames(def, stored, touched, select));
 }
 
 bool DrawOptionWidget(const OptionDef& def, OptionsState& state) {

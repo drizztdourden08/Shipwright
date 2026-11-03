@@ -13,6 +13,8 @@ class ApHintWindow final : public Ship::GuiWindow {
   public:
     using GuiWindow::GuiWindow;
 
+    void Draw() override;
+
   protected:
     void InitElement() override {}
     void UpdateElement() override {}

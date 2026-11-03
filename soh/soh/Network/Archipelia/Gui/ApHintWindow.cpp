@@ -1,10 +1,15 @@
 #include "ApHintWindow.h"
 
+#include <algorithm>
+#include <cmath>
+#include <string>
+
 #include <ship/Context.h>
 #include <ship/window/Window.h>
 #include <ship/window/gui/Gui.h>
 
 #include "soh/Network/Archipelia/Archipelago/ApClient.h"
+#include "soh/Network/Archipelia/Gui/GuiText.h"
 #include "soh/Network/Archipelia/Options/ApCVars.h"
 #include "soh/ShipInit.hpp"
 
@@ -43,6 +48,23 @@ std::string PlayerName(const ApClient& client, int slot, const std::string& name
 }
 } // namespace
 
+// First time: the lower right corner, half the width (at least 640 px) and a third of the height, next to the
+// console in the lower left so the two do not cover each other or the HUD. ImGui's ini entry wins afterwards.
+void ApHintWindow::Draw() {
+    if (!IsVisible()) {
+        return;
+    }
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    const float margin = 12.0f;
+    ImGui::SetNextWindowPos(
+        ImVec2(viewport->Pos.x + viewport->Size.x - margin, viewport->Pos.y + viewport->Size.y - margin),
+        ImGuiCond_FirstUseEver, ImVec2(1.0f, 1.0f));
+    ImGui::SetNextWindowSize(
+        ImVec2(std::clamp(viewport->Size.x * 0.5f, 640.0f, 980.0f), std::max(200.0f, viewport->Size.y * 0.33f)),
+        ImGuiCond_FirstUseEver);
+    GuiWindow::Draw();
+}
+
 void ApHintWindow::DrawElement() {
     ApClient& client = ApClient::GetInstance();
 
@@ -57,17 +79,38 @@ void ApHintWindow::DrawElement() {
         return;
     }
 
-    const ImGuiTableFlags flags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable |
-                                  ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingStretchProp;
-    if (!ImGui::BeginTable("##ApHintTable", 5, flags)) {
+    // "For" and "Entrance" are as wide as their longest text (up to a cap); Item and Location share what is left.
+    // The widths are only read when a table starts, so the table gets a new ID when they grow past a step.
+    const float cap = ImGui::GetFontSize() * 14.0f;
+    const float pad = ImGui::GetStyle().CellPadding.x * 2.0f + 4.0f;
+    float forWidth = ImGui::CalcTextSize("For").x;
+    float entranceWidth = ImGui::CalcTextSize("Entrance").x;
+    for (const ApHint& hint : client.GetHints()) {
+        if ((hint.found && !mShowFound) || (mOnlyMine && !hint.weReceive)) {
+            continue;
+        }
+        const std::string receiver = PlayerName(client, hint.receivingPlayer, hint.receivingName);
+        forWidth = std::max(forWidth, ImGui::CalcTextSize(receiver.c_str()).x);
+        entranceWidth =
+            std::max(entranceWidth, ImGui::CalcTextSize(hint.entrance.empty() ? "-" : hint.entrance.c_str()).x);
+    }
+    const float step = 32.0f;
+    forWidth = std::ceil((std::min(forWidth, cap) + pad) / step) * step;
+    entranceWidth = std::ceil((std::min(entranceWidth, cap) + pad) / step) * step;
+    const std::string tableId = "##ApHintTable" + std::to_string(static_cast<int>(forWidth)) + "_" +
+                                std::to_string(static_cast<int>(entranceWidth));
+
+    const ImGuiTableFlags flags =
+        ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY;
+    if (!ImGui::BeginTable(tableId.c_str(), 5, flags)) {
         return;
     }
     ImGui::TableSetupScrollFreeze(0, 1);
-    ImGui::TableSetupColumn("Item", ImGuiTableColumnFlags_None, 1.4f);
-    ImGui::TableSetupColumn("For", ImGuiTableColumnFlags_None, 1.0f);
-    ImGui::TableSetupColumn("Location (found by)", ImGuiTableColumnFlags_None, 2.0f);
-    ImGui::TableSetupColumn("Entrance", ImGuiTableColumnFlags_None, 1.0f);
-    ImGui::TableSetupColumn("Status", ImGuiTableColumnFlags_WidthFixed, 130.0f);
+    ImGui::TableSetupColumn("Item", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+    ImGui::TableSetupColumn("For", ImGuiTableColumnFlags_WidthFixed, forWidth);
+    ImGui::TableSetupColumn("Location (found by)", ImGuiTableColumnFlags_WidthStretch, 1.6f);
+    ImGui::TableSetupColumn("Entrance", ImGuiTableColumnFlags_WidthFixed, entranceWidth);
+    ImGui::TableSetupColumn("Status", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 8.5f);
     ImGui::TableHeadersRow();
 
     bool any = false;
@@ -85,17 +128,18 @@ void ApHintWindow::DrawElement() {
                                  : (hint.itemFlags & AP_FLAG_TRAP)      ? ImVec4(0.98f, 0.50f, 0.45f, 1.0f)
                                  : (hint.itemFlags & AP_FLAG_USEFUL)    ? ImVec4(0.40f, 0.55f, 1.00f, 1.0f)
                                                                         : ImVec4(0.35f, 0.90f, 0.95f, 1.0f);
-        ImGui::TextColored(itemColor, "%s", hint.itemName.c_str());
+        ImGui::PushStyleColor(ImGuiCol_Text, itemColor);
+        EllipsisText(hint.itemName);
+        ImGui::PopStyleColor();
 
         ImGui::TableNextColumn();
-        ImGui::TextUnformatted(PlayerName(client, hint.receivingPlayer, hint.receivingName).c_str());
+        EllipsisText(PlayerName(client, hint.receivingPlayer, hint.receivingName));
 
         ImGui::TableNextColumn();
-        ImGui::Text("%s (%s)", hint.locationName.c_str(),
-                    PlayerName(client, hint.findingPlayer, hint.findingName).c_str());
+        EllipsisText(hint.locationName + " (" + PlayerName(client, hint.findingPlayer, hint.findingName) + ")");
 
         ImGui::TableNextColumn();
-        ImGui::TextUnformatted(hint.entrance.empty() ? "-" : hint.entrance.c_str());
+        EllipsisText(hint.entrance.empty() ? std::string("-") : hint.entrance);
 
         ImGui::TableNextColumn();
         const StatusEntry& current = EntryOf(hint.found ? ApHintStatus::Found : hint.status);
@@ -137,7 +181,7 @@ static void RegisterApHintWindow() {
     if (sWindow != nullptr) {
         return;
     }
-    sWindow = std::make_shared<ApHintWindow>(CVAR_AP_WINDOW_HINTS, "Archipelia Hints", ImVec2(760, 360));
+    sWindow = std::make_shared<ApHintWindow>(CVAR_AP_WINDOW_HINTS, "Archipelia Hints", ImVec2(-1, -1));
     Ship::Context::GetRawInstance()->GetWindow()->GetGui()->AddGuiWindow(sWindow);
 }
 

@@ -9,10 +9,12 @@
 namespace Archipelia {
 
 // Archipelia: console of the Archipelago server mode. Shows the print-json lines of ApClient's ring buffer in their
-// colours and sends the input box as a chat message or "!command" (for example !help).
+// colours, wrapped at word boundaries, and sends the input box as a chat message or "!command" (for example !help).
 class ApConsoleWindow final : public Ship::GuiWindow {
   public:
     using GuiWindow::GuiWindow;
+
+    void Draw() override;
 
   protected:
     void InitElement() override {}

@@ -56,6 +56,7 @@ void OptionsState::Reload() {
     schema_.reset();
     loadError_.clear();
     previewValid_ = false;
+    presetValid_ = false;
     EnsureLoaded();
 }
 
@@ -189,6 +190,33 @@ bool OptionsState::ApplyPreset(const std::string& presetName, std::string& messa
         message += "\n  skipped: " + line;
     }
     return true;
+}
+
+const std::string& OptionsState::PresetLabel() {
+    if (!values_) {
+        presetLabel_.clear();
+        presetValid_ = false;
+        return presetLabel_;
+    }
+    if (presetValid_ && presetRevision_ == revision_) {
+        return presetLabel_;
+    }
+    presetValid_ = true;
+    presetRevision_ = revision_;
+    presetLabel_ = "Custom";
+    const Json now = values_->ToJson();
+    for (const Preset& preset : schema_->Presets()) {
+        OptionValues candidate(*schema_);
+        candidate.ApplyPreset(preset);
+        if (candidate.ToJson() == now) {
+            presetLabel_ = preset.name;
+            return presetLabel_;
+        }
+    }
+    if (OptionValues(*schema_).ToJson() == now) {
+        presetLabel_ = "Default";
+    }
+    return presetLabel_;
 }
 
 std::string OptionsState::SlotName() const {

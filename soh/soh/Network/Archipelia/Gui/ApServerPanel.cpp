@@ -17,6 +17,10 @@
 #include "soh/SohGui/SohGui.hpp"
 #include "soh/SohGui/UIWidgets.hpp"
 
+extern "C" {
+#include "variables.h"
+}
+
 namespace Archipelia {
 
 using namespace UIWidgets;
@@ -55,24 +59,31 @@ bool DrawField(const char* label, const char* id, FieldState& field, bool secret
     return false;
 }
 
+// "Connection  connected" with the state coloured, then what the room says about us or why it failed.
 void DrawStatusLine(ArchipeliaService& service) {
     const ApClient& client = ApClient::GetInstance();
     ImGui::AlignTextToFramePadding();
+    ImGui::TextDisabled("Connection");
+    ImGui::SameLine();
     switch (service.GetStatus()) {
         case Status::Connecting:
-            ImGui::TextColored(kYellow, "Status: Connecting...");
+            ImGui::TextColored(kYellow, "connecting...");
             break;
         case Status::Connected:
             if (client.IsSnapshotReady()) {
-                ImGui::TextColored(kGreen, "Status: Connected as %s (team %d, slot %d)",
-                                   client.GetSnapshot().slotName.c_str(), client.GetTeam(), client.GetSlot());
+                ImGui::TextColored(kGreen, "connected");
+                ImGui::SameLine();
+                ImGui::TextDisabled("as %s (team %d, slot %d)", client.GetSnapshot().slotName.c_str(), client.GetTeam(),
+                                    client.GetSlot());
             } else {
-                ImGui::TextColored(kYellow, "Status: Connected, loading room data...");
+                ImGui::TextColored(kGreen, "connected");
+                ImGui::SameLine();
+                ImGui::TextDisabled("loading room data...");
             }
             break;
         case Status::Failed: {
             const std::string error = service.GetLastError();
-            ImGui::TextColored(kRed, "Status: Connection failed");
+            ImGui::TextColored(kRed, "connection failed");
             if (!error.empty()) {
                 ImGui::PushTextWrapPos(0.0f);
                 ImGui::TextColored(kRed, "%s", error.c_str());
@@ -82,25 +93,48 @@ void DrawStatusLine(ArchipeliaService& service) {
         }
         case Status::Disconnected:
         default:
-            ImGui::TextDisabled("Status: Not connected");
+            ImGui::TextDisabled("not connected");
             break;
     }
 }
 
-void DrawWindowButtons() {
+// Which save file this room is tied to. A bound file only plays its own room and slot.
+void DrawBoundLine() {
+    ImGui::AlignTextToFramePadding();
+    if (ApSave::IsBound()) {
+        ImGui::TextColored(kGreen, "Bound to save File %d (this slot only)", static_cast<int>(gSaveContext.fileNum) + 1);
+    } else {
+        ImGui::TextDisabled("Not bound to a save file");
+    }
+}
+
+// Connect or Disconnect, then the window toggles, all on one row.
+void DrawActionRow(ArchipeliaService& service, bool active, bool canConnect) {
+    if (active) {
+        if (Button("Disconnect##ApDisconnect", ButtonOptions().Size(Sizes::Inline).Color(Colors::Red))) {
+            service.Disconnect();
+        }
+    } else {
+        ButtonOptions connect = ButtonOptions().Size(Sizes::Inline).Color(THEME_COLOR);
+        connect.disabled = !canConnect;
+        connect.disabledTooltip = "Enter an address and a slot name first.";
+        if (Button("Connect##ApConnect", connect)) {
+            service.Connect();
+        }
+    }
     const WindowButtonOptions options = WindowButtonOptions().Color(THEME_COLOR);
     if (auto window = GetApHintWindow()) {
-        WindowButton("Hints##ApHintsButton", CVAR_AP_WINDOW_HINTS, window, options);
         ImGui::SameLine();
+        WindowButton("Hints##ApHintsButton", CVAR_AP_WINDOW_HINTS, window, options);
     }
     if (auto window = GetApConsoleWindow()) {
-        WindowButton("Console##ApConsoleButton", CVAR_AP_WINDOW_CONSOLE, window, options);
         ImGui::SameLine();
+        WindowButton("Console##ApConsoleButton", CVAR_AP_WINDOW_CONSOLE, window, options);
     }
     if (auto window = GetApStatusOverlay()) {
+        ImGui::SameLine();
         WindowButton("Status overlay##ApStatusButton", CVAR_AP_WINDOW_STATUS, window, options);
     }
-    ImGui::NewLine();
 }
 
 } // namespace
@@ -163,6 +197,8 @@ void DrawServerPanel() {
     Follow(sSlot, service.GetSlotName());
     Follow(sPassword, service.GetPassword());
 
+    DrawStatusLine(service);
+    Spacer(4.0f);
     if (DrawField("Address", "##ApAddress", sAddress, false, active, AP_DEFAULT_SERVER_ADDRESS)) {
         service.SetAddress(sAddress.text);
     }
@@ -173,28 +209,11 @@ void DrawServerPanel() {
         service.SetPassword(sPassword.text);
     }
 
-    ImGui::AlignTextToFramePadding();
-    ImGui::Text("Bound to save: %s", ApSave::IsBound() ? "Yes" : "No");
-    ImGui::Separator();
-
-    DrawStatusLine(service);
+    Spacer(2.0f);
+    DrawBoundLine();
     DrawSeedBanner();
     Spacer(4.0f);
-
-    if (active) {
-        if (Button("Disconnect##ApDisconnect", ButtonOptions().Size(Sizes::Inline).Color(Colors::Red))) {
-            service.Disconnect();
-        }
-    } else {
-        ButtonOptions connect = ButtonOptions().Size(Sizes::Inline).Color(THEME_COLOR);
-        connect.disabled = sAddress.text.empty() || sSlot.text.empty();
-        connect.disabledTooltip = "Enter an address and a slot name first.";
-        if (Button("Connect##ApConnect", connect)) {
-            service.Connect();
-        }
-    }
-    ImGui::SameLine();
-    DrawWindowButtons();
+    DrawActionRow(service, active, !sAddress.text.empty() && !sSlot.text.empty());
 
     ImGui::Separator();
     if (CVarCheckbox("Death Link##ApDeathLink", CVAR_AP_DEATH_LINK,
