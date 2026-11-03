@@ -1,0 +1,9 @@
+{
+  "repo": "https://github.com/HarbourMasters/Archipelago-SoH",
+  "branch": "oot-soh",
+  "path": "worlds/oot_soh",
+  "commit": "7bd37c77ed3eb1939a694df4d8c191a17fef84ff",
+  "game": "Ship of Harkinian",
+  "worldVersion": "1.4.2",
+  "minimumApVersion": "0.6.7"
+}
