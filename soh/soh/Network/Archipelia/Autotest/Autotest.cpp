@@ -6,13 +6,15 @@
 // Flow:
 //   boot   CVars for this process only: BootSequence = File Select (CustomLogoTitle.cpp skips the logos and the title
 //          and goes straight to FileChoose_Init), Volume.Master = 0, DebugEnabled = 0 (no debug save / map select
-//          for file 1). First frame: windowed, at most 640x480. The CVars are never saved by this code; other code
+//          for file 1). First frame: windowed, at most 640x480 (or the config's
+//          "window" size, for captures). The CVars are never saved by this code; other code
 //          that saves CVars writes them to the run folder's shipofharkinian.json, which the harness owns.
 //   join   first frame: OptionsState preset + values, slot name, then LobbyMode::Start (lobby) or
 //          ArchipeliaService Server mode + Connect (server).
 //   file   AutotestFileSelect.cpp, as soon as File Select's main menu is idle and the AP snapshot is ready.
 //   report every frame the stage is recomputed; the result file is written on every stage change and once per second
 //          (ReplaceFile: temp file + replace, retried while the harness holds the file). The command file is polled once per second.
+//   capture "capture" command: AutotestCapture.cpp shows an Archipelia page and writes the rendered frame as a PNG.
 //   end    "quit" -> stage done; any failure or the timeout -> stage failed. Both write the result, then close the
 //          window (the normal exit path, DeinitOTR). Nothing saves the game file on the way out.
 #include "Autotest.h"
@@ -135,7 +137,11 @@ void ShrinkWindow() {
     if (window->IsFullscreen()) {
         window->SetFullscreen(false);
     }
-    if (window->GetWidth() > kMaxWidth || window->GetHeight() > kMaxHeight) {
+    if (sConfig.windowWidth > 0 && sConfig.windowHeight > 0) {
+        // asked for (captures): the menu needs room to lay out like on a player's screen
+        window->SetCurrentDimensions(static_cast<uint32_t>(sConfig.windowWidth),
+                                     static_cast<uint32_t>(sConfig.windowHeight));
+    } else if (window->GetWidth() > kMaxWidth || window->GetHeight() > kMaxHeight) {
         window->SetCurrentDimensions(kMaxWidth, kMaxHeight);
     }
 }
@@ -294,6 +300,10 @@ void WriteResult() {
     for (const auto& entry : body.items()) {
         result[entry.key()] = entry.value();
     }
+    const Json captures = CaptureResult();
+    for (const auto& entry : captures.items()) {
+        result[entry.key()] = entry.value();
+    }
     result["error"] = sError.empty() ? Json(nullptr) : Json(sError);
     result["time"] = UtcNow();
     // Retries the replace (the harness may hold the file open); on failure it logs, keeps the old file and the next
@@ -329,6 +339,8 @@ void PollCommand() {
         if (!ApClient::GetInstance().Say(line)) {
             SPDLOG_WARN("[Archipelia] autotest: say failed (slot not connected)");
         }
+    } else if (name == "capture") {
+        HandleCapture(command);
     } else if (!HandleAction(name)) {
         SPDLOG_WARN("[Archipelia] autotest: unknown command \"{}\"", name);
     }
@@ -358,6 +370,7 @@ void OnFrame() {
     }
     InstallReceivedTap();
     TickActions();
+    TickCapture();
     UpdateStage();
 
     const bool tick = now - sLastTick >= std::chrono::seconds(1);
@@ -400,6 +413,7 @@ void InitAutotest() {
     }
     GameInteractor::Instance->RegisterGameHook<GameInteractor::OnGameFrameUpdate>(OnFrame);
     InstallDeathMenuHook();
+    InstallCapture();
 }
 
 RegisterShipInitFunc sInitFunc(InitAutotest);

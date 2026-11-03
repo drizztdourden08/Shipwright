@@ -22,7 +22,8 @@ room) and receives an item in game, tested unattended. Two pieces make that poss
   "commandPath": "C:/.../command.json",
   "timeoutSeconds": 600,
   "watchItems": ["Progressive Hookshot"], // AP item names whose in-game effect the result reports
-  "deathLink": true                       // optional, default false: switch the DeathLink option (tag) on before connecting
+  "deathLink": true,                      // optional, default false: switch the DeathLink option (tag) on before connecting
+  "window": { "width": 1280, "height": 800 } // optional: window size (captures); default at most 640x480
 }
 ```
 
@@ -48,6 +49,9 @@ room) and receives an item in game, tested unattended. Two pieces make that poss
   "dying": false,                        // the game over state is not inactive right now
   "goalTriggered": false,                // the "goal" command called the bridge's goal function
   "actionError": null,                   // why check / die / goal could not be done (the harness fails at once)
+  "captures": [                          // one entry per finished "capture" command, in order
+    { "page": "lobby", "path": "C:/.../lobby-pending.png", "ok": true, "panel": "lobby", "width": 1280, "height": 800, "error": null }
+  ],
   "error": null,
   "time": "2026-11-03T05:00:00Z"
 }
@@ -74,6 +78,30 @@ only in autotest mode (`Autotest/AutotestActions.cpp`); the bridge code itself h
 - `{"cmd": "goal"}` calls `ApGameBridge::Impl::ReachGoal()`, the function the Ganon defeat and the credits scene call. It
   sends ClientStatus GOAL once per connect. The result shows `goalTriggered`.
 
+### Captures
+
+`{"cmd": "capture", "page": "options|lobby|server|console|hints", "path": "C:/.../x.png"}` writes a PNG of the rendered
+frame with that Archipelia page open (`Autotest/AutotestCapture.cpp`, `Autotest/AutotestCaptureGpu.cpp`). Requests queue
+and run one at a time:
+
+1. **Show**: `options` opens the F1 menu on Archipelia > Options, `lobby` and `server` on Archipelia > Archipelia (the
+   CVars `gSettings.Menu.ActiveHeader` and `gSettings.Menu.ArchipeliaSidebarSection`, as `ShowRandomizerSettingsMenu`
+   does, then `SohMenu::Show`). That page draws the panel of the current connection mode; switching the mode would
+   disconnect, so `lobby` in server mode shows the Server panel and the other way round, and the entry's `panel` says
+   which one was drawn. `console` and `hints` close the menu and show the Archipelia Console or Hints window.
+2. **Settle**: at least 10 game frames and 1.5 s, so ImGui lays out and sizes the windows.
+3. **Grab**: an always-present, never-drawn GuiWindow adds an ImGui draw callback to the main viewport's foreground draw
+   list. ImGui renders that list last and LUS renders ImGui last (the game is an image in the "Main Game" window), so
+   when the DirectX 11 backend runs the callback the bound render target is the swap chain's back buffer with the
+   finished frame. The callback takes the device and context from `ImGui::GetPlatformIO().Renderer_RenderState`
+   (`ImGui_ImplDX11_RenderState`, ImGui 1.91+), copies the target into a staging texture and maps it. No screen or
+   window contents are read, so it works on the harness's hidden desktop. Other renderers (OpenGL) report an error.
+4. **Write**: RGB PNG through zlib (already linked), written atomically; then the menu header/section and the
+   visibility of the menu and both windows go back to what they were, and the entry is added to `captures`.
+
+With multi-viewports on, ImGui moves a window that leaves the game window into its own OS window, which the grab does
+not see; the harness therefore turns `gSettings.EnableMultiViewports` off and sets a 1280x800 window for capture runs.
+
 An incoming DeathLink needs no command: with `deathLink: true` the bridge applies it. The autotest wraps
 `ApBridgeCallbacks::onDeathLink` to set `deathReceived`, and credits the next game over to `deathApplied` (or to
 `deathKilled` when it was our own kill). Echo guard: `ApClient` shares one 10 s window between sent and received
@@ -87,6 +115,7 @@ deaths, and ignores a Bounce whose `data.source` is its own slot name, so a deat
    File Select uses), so ApSave binds it and the bridge runs.
 4. Report every received item, whether it was given, and the `watchItems` state from the save context.
 5. Do the action commands (`check`, `die`, `goal`) on request and report their effect (see Commands).
+6. Capture Archipelia pages to PNG on request (see Captures).
 
 ## Harness flow
 
@@ -96,6 +125,12 @@ wait for `lobby-ready`, start the session, wait for `in-game`, send `room.comman
 wait for the watch item to be `has: true`, run the extra steps below, send `quit`, stop everything, print PASS/FAIL with
 the result JSON. Server mode: same, but host a plain Archipelago 0.6.7 room from a pre-generated seed (no second game) and
 send the item through the room console.
+
+**Captures** (`--captures <dir>`): the run uses a 1280x800 window with multi-viewports off and asks for PNGs at fixed
+points: `options.png` as soon as the join starts; in lobby mode `lobby-pending.png` (or `lobby-ready.png`) when the join
+reports, before the host consents; after the item arrived, the harness sends the room command `/hint <slot> <item>` (so
+the Hints window and the console have content), waits 3 s, then takes `lobby-started.png` (lobby mode) or `server.png`
+(server mode), `console.png` and `hints.png`. A capture that fails is listed in the summary and does not fail the run.
 
 **Second game** (`--second-game`, the default in lobby mode; `--no-second-game` turns it off): before SoH starts, a second
 player joins the lobby with Archipelia's own fake lobby client (`createFakeClient` from `packages/lobby-protocol`, imported

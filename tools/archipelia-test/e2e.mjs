@@ -3,11 +3,11 @@
 // get an item sent from the host and see it appear in the game. See README.md and docs/archipelia/AUTOTEST.md.
 //
 //   node tools/archipelia-test/e2e.mjs --mode lobby|server --build X:/archipelia-soh/x64/Release --work <scratch dir>
-//        [--item "Progressive Hookshot"] [--timeout 600]
+//        [--item "Progressive Hookshot"] [--timeout 600] [--captures <dir>]
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { launchHidden, readJson, ResultWatcher, sendCommand, writeConfig } from './game.mjs';
+import { captureCommand, launchHidden, readJson, ResultWatcher, sendCommand, writeConfig } from './game.mjs';
 import { consentUnlistedWorlds, createLobby, getLobby, lobbyFailureOf, roomPasswordOf, sendRoomCommand, startLobbyServer, startSession, stopLobbyServer } from './lobby-host.mjs';
 import { log, onCleanup, portIsFree, runCleanups, setLogFile, sleep } from './proc.mjs';
 import { prepareRunFolder } from './run-folder.mjs';
@@ -38,6 +38,7 @@ const { values: opt } = parseArgs({
     'soh-o2r': { type: 'string' },
     'second-game': { type: 'boolean' }, // lobby mode: a second player with another game; default on in lobby mode
     extras: { type: 'boolean' },        // check out, DeathLink in and out, goal after the item; default on
+    captures: { type: 'string' },       // folder for PNG captures of the Archipelia pages (options, lobby, server, console, hints)
     help: { type: 'boolean', short: 'h', default: false },
   },
   allowNegative: true, // --no-second-game, --no-extras
@@ -45,7 +46,7 @@ const { values: opt } = parseArgs({
 
 const USAGE = 'usage: node e2e.mjs --mode lobby|server --build <folder with soh.exe> --work <scratch dir> [--item "Progressive Hookshot"] [--timeout 600]\n'
   + 'more: --slot SoH1 --preset "Ship Beginner" --save-slot 1 --archipelia X:/archipelia --engine-dir <bundle> --seed-zip <zip> --ap-dir <AP copy with oot_soh.apworld>\n'
-  + '      --room-port 38281 --rom-o2r <oot.o2r> --soh-o2r <soh.o2r> [--no-second-game] [--no-extras]';
+  + '      --room-port 38281 --rom-o2r <oot.o2r> --soh-o2r <soh.o2r> [--no-second-game] [--no-extras] [--captures <dir>]';
 
 if (opt.help || !['lobby', 'server'].includes(opt.mode ?? '') || !opt.build || !opt.work) {
   console.error(USAGE);
@@ -73,6 +74,8 @@ const logDir = join(work, 'logs');
 const resultPath = join(work, 'result.json');
 const commandPath = join(work, 'command.json');
 const configPath = join(work, 'autotest-config.json');
+const captureDir = opt.captures ? resolve(opt.captures) : null;
+const CAPTURE_WINDOW = { width: 1280, height: 800 }; // the size SoH runs at when captures are asked for
 
 const startedAt = Date.now();
 const hardDeadline = startedAt + timeoutSeconds * 1000;
@@ -97,6 +100,14 @@ const finish = async (verdict) => {
     lines.push('  SoH stages (time spent in each):');
     for (const entry of verdict.stages) lines.push(`    ${entry.stage.padEnd(28)} ${entry.seconds.toFixed(1)}s`);
   }
+  if (captureDir) {
+    lines.push(`  captures (${captureDir}):`);
+    if (!captures.length) lines.push('    none');
+    for (const entry of captures) {
+      const what = entry.ok ? `${entry.file} (${entry.width}x${entry.height}${entry.panel ? `, ${entry.panel} panel` : ''})` : `FAILED: ${entry.error}`;
+      lines.push(`    ${entry.name.padEnd(16)} ${what}`);
+    }
+  }
   lines.push(`  logs: ${logDir}`);
   lines.push('  final result.json:');
   lines.push(JSON.stringify(verdict.result ?? null, null, 2).replace(/^/gm, '    '));
@@ -108,10 +119,27 @@ const finish = async (verdict) => {
 
 let watcher = null;
 let fatal = false;
+const captures = []; // { name, page, ok, file, width, height, panel, error }
 process.on('SIGINT', () => { if (!fatal) { fatal = true; void finish({ pass: false, reason: 'interrupted' }); } });
 process.on('SIGTERM', () => { if (!fatal) { fatal = true; void finish({ pass: false, reason: 'terminated' }); } });
 // last-ditch guard: nothing may run longer than the timeout plus a grace period for the teardown
 setTimeout(() => { if (!fatal) { fatal = true; void finish({ pass: false, reason: 'harness watchdog expired', result: watcher?.last, stages: watcher?.timings() }); } }, timeoutSeconds * 1000 + 120000).unref();
+
+// Asks SoH for a capture of `page` into <captures>/<name>.png. A capture that fails or times out is listed in the summary
+// and does not fail the run; SoH failing or exiting meanwhile does.
+const takeCapture = async (name, page) => {
+  if (!captureDir) return;
+  const file = fwd(join(captureDir, `${name}.png`));
+  try {
+    const entry = await captureCommand({ watcher, commandPath, resultPath, page, path: file });
+    captures.push({ name, page, file, ok: entry?.ok === true, width: entry?.width, height: entry?.height, panel: entry?.panel, error: entry?.error ?? (entry ? null : 'no entry') });
+    log(`capture ${name}: ${entry?.ok ? file : `failed (${entry?.error})`}`);
+  } catch (error) {
+    if (!/^(timeout|SoH did not take)/.test(error.message)) throw error;
+    captures.push({ name, page, file, ok: false, error: error.message });
+    log(`capture ${name}: ${error.message}`);
+  }
+};
 
 const given = (result) => (result?.received ?? []).filter((entry) => entry.item === item && entry.given).length;
 const watched = (result) => result?.watch?.[item]?.has === true;
@@ -122,6 +150,7 @@ const main = async () => {
   setLogFile(join(work, 'e2e.log'));
   rmSync(resultPath, { force: true });
   rmSync(commandPath, { force: true });
+  if (captureDir) mkdirSync(captureDir, { recursive: true });
   log(`mode ${mode}, build ${build}, work ${work}, item "${item}", timeout ${timeoutSeconds}s`);
 
   const engineJson = JSON.parse(readFileSync(join(engineDir, 'engine.json'), 'utf8'));
@@ -131,7 +160,7 @@ const main = async () => {
   let tracker = null;
 
   const { run, exe } = await phase('prepare run folder', async () =>
-    prepareRunFolder({ build, work, romO2r: resolve(opt['rom-o2r']), sohO2r: opt['soh-o2r'] ? resolve(opt['soh-o2r']) : undefined }));
+    prepareRunFolder({ build, work, romO2r: resolve(opt['rom-o2r']), sohO2r: opt['soh-o2r'] ? resolve(opt['soh-o2r']) : undefined, window: captureDir ? CAPTURE_WINDOW : undefined }));
 
   const config = {
     mode,
@@ -146,6 +175,7 @@ const main = async () => {
     watchItems: [item],
     deathLink: extras, // the DeathLink tag, for the check of deaths in and out
   };
+  if (captureDir) config.window = CAPTURE_WINDOW;
 
   if (!(await portIsFree(roomPort))) throw new Error(`port ${roomPort} is in use (another room or lobby server is running?)`);
 
@@ -192,9 +222,19 @@ const main = async () => {
   }));
   watcher = new ResultWatcher({ resultPath, game, hardDeadline });
 
+  if (captureDir) {
+    // the Options page early: as soon as SoH has applied the options and started to join
+    await phase('capture options', async () => {
+      await watcher.waitFor('the join to start', (r) => r.stage !== 'booting');
+      await takeCapture('options', 'options');
+    });
+  }
+
   if (mode === 'lobby') {
-    await phase('join lobby', () =>
+    const joined = await phase('join lobby', () =>
       watcher.waitFor('stage lobby-pending or lobby-ready', (r) => r.stage === 'lobby-pending' || r.stage === 'lobby-ready'));
+    // the Lobby panel before the session starts (an unlisted world keeps the slot pending until the host consents)
+    if (captureDir) await phase('capture lobby', () => takeCapture(`lobby-${joined.stage === 'lobby-ready' ? 'ready' : 'pending'}`, 'lobby'));
     await phase('host consent', async () => {
       // An unlisted world only makes its slot ready once the host has consented to it, and SoH reports lobby-ready only
       // when its slot is ok: consent to each uploaded unlisted world while waiting for lobby-ready.
@@ -258,6 +298,25 @@ const main = async () => {
     if (given(r) > baselineGiven) { how = 'given entry (watch not true yet)'; return true; }
     return false;
   }, Math.max(60, (hardDeadline - Date.now()) / 1000)));
+
+  if (captureDir) {
+    await phase('captures in game', async () => {
+      // a server-side hint for our slot, so the Hints window and the console have something to show
+      const hint = `/hint ${slot} ${item}`;
+      try {
+        if (mode === 'lobby') await sendRoomCommand(lobbyHost.admin, lobbyInfo.id, hint);
+        else roomCommand(room, hint);
+        log(`room command sent: ${hint}`);
+      } catch (error) {
+        log(`hint command failed: ${error.message}`);
+      }
+      await sleep(3000);
+      // the connection page: the Lobby panel after Started (lobby mode) or the Server panel connected (server mode)
+      await takeCapture(mode === 'lobby' ? 'lobby-started' : 'server', mode === 'lobby' ? 'lobby' : 'server');
+      await takeCapture('console', 'console');
+      await takeCapture('hints', 'hints');
+    });
+  }
 
   let notes = [];
   if (extras) {

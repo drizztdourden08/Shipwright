@@ -27,7 +27,9 @@ const findSohO2r = (build, given) => {
   return null;
 };
 
-export const prepareRunFolder = ({ build, work, romO2r, sohO2r }) => {
+// `window` ({width, height}, optional) sets the start size and turns ImGui's multi-viewports off, so every Archipelia
+// window is drawn inside the game window (a capture reads only that window's frame).
+export const prepareRunFolder = ({ build, work, romO2r, sohO2r, window }) => {
   const exe = join(build, 'soh.exe');
   if (!existsSync(exe)) throw new Error(`no soh.exe in ${build}`);
   if (!existsSync(romO2r)) throw new Error(`the ROM archive ${romO2r} does not exist (pass --rom-o2r)`);
@@ -49,7 +51,10 @@ export const prepareRunFolder = ({ build, work, romO2r, sohO2r }) => {
   copyFileSync(romO2r, join(run, 'oot.o2r'));
 
   // a fresh config; SoH writes the rest of its defaults on first start
-  writeFileSync(join(run, 'shipofharkinian.json'), JSON.stringify({ Window: { Width: 640, Height: 480 } }, null, 2));
+  const config = window
+    ? { Window: { Width: window.width, Height: window.height }, CVars: { gSettings: { EnableMultiViewports: 0 } } }
+    : { Window: { Width: 640, Height: 480 } };
+  writeFileSync(join(run, 'shipofharkinian.json'), JSON.stringify(config, null, 2));
 
   log(`run folder ${run} ready (${Math.round(statSync(join(run, 'soh.exe')).size / 1048576)} MB exe)`);
   return { run, exe: join(run, 'soh.exe') };

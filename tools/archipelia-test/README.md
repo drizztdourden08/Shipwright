@@ -7,7 +7,7 @@ described in `docs/archipelia/AUTOTEST.md` (config, `result.json`, `command.json
 
 ```text
 node tools/archipelia-test/e2e.mjs --mode lobby|server --build X:/archipelia-soh/x64/Release --work <scratch dir>
-     [--item "Progressive Hookshot"] [--timeout 600] [--no-second-game] [--no-extras]
+     [--item "Progressive Hookshot"] [--timeout 600] [--no-second-game] [--no-extras] [--captures <dir>]
 ```
 
 Exit code 0 is PASS, 1 is FAIL. Nothing appears on the user's screen and no process is left running.
@@ -63,6 +63,21 @@ SoH through `command.json` (`check`, `die`, `goal`; the config has `deathLink: t
 
 The action commands exist only in autotest mode (`Autotest/AutotestActions.cpp`); see `docs/archipelia/AUTOTEST.md`.
 
+### Captures (`--captures <dir>`)
+
+Screenshots of SoH's Archipelia UI without anyone's desktop: SoH grabs its own rendered frame (DirectX 11 back buffer,
+read inside an ImGui draw callback; see `docs/archipelia/AUTOTEST.md`, Captures) and writes PNGs. The run folder's
+config gets a 1280x800 window and multi-viewports off (so no Archipelia window leaves the game window).
+
+| File | When | Page |
+|---|---|---|
+| `options.png` | the join has started | menu, Archipelia > Options (with the YAML preview) |
+| `lobby-pending.png` (or `lobby-ready.png`) | lobby mode, the join reported, before the host consents | menu, Archipelia > Archipelia: Lobby panel |
+| `lobby-started.png` / `server.png` | after the item arrived and a `/hint <slot> <item>` room command | menu, Archipelia > Archipelia: Lobby panel after Started / Server panel connected |
+| `console.png`, `hints.png` | right after | the Archipelia Console and Hints windows |
+
+The summary lists each file with its size, or why it failed; a failed capture does not fail the run.
+
 Admin messages used (all `{type, seq, ...}` on `/archipelia/admin`): `admin.hello`, `lobby.create`, `lobby.get`, `world.consent`, `lobby.start`, `room.command`,
 `room.stop`, `lobby.close`.
 
@@ -77,6 +92,7 @@ Admin messages used (all `{type, seq, ...}` on `/archipelia/admin`): `admin.hell
 | `--timeout` | `600` seconds, for the whole run |
 | `--second-game` / `--no-second-game` | on in lobby mode, not available in server mode |
 | `--extras` / `--no-extras` | on: check out, DeathLink in and out, goal after the item |
+| `--captures <dir>` | off: PNG screenshots of the Archipelia pages into `<dir>` (see below) |
 | `--slot` | `SoH1` (in server mode it must be a slot of the seed) |
 | `--preset` | `Ship Beginner` (goes to the autotest config `options.preset`) |
 | `--save-slot`, `--display-name` | `1`, `AutoTest` |
