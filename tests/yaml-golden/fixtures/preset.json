@@ -1,0 +1,9 @@
+{
+  "slot": "Navi",
+  "game": "Golden Test Game",
+  "preset": "Hard Mode",
+  "values": {
+    "dungeon_count": 6,
+    "quirky_choice": "no"
+  }
+}

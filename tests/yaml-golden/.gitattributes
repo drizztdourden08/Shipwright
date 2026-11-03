@@ -1,0 +1,3 @@
+# The goldens are compared byte for byte: keep "\n" on every platform.
+*.yaml text eol=lf
+*.json text eol=lf
