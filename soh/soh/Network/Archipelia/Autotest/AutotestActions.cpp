@@ -44,9 +44,11 @@ namespace Archipelia::Autotest {
 
 namespace {
 
-// Kokiri Forest chests that are reachable at game start, in order of preference (see the header comment).
-constexpr const char* kCheckCandidates[] = { "Mido Top Left Chest", "Mido Top Right Chest", "Mido Bottom Left Chest",
-                                             "Mido Bottom Right Chest", "Kokiri Sword Chest" };
+// Kokiri Forest chests that are reachable at game start, in order of preference (see the header comment). These are the
+// area-prefixed location names the oot_soh world and ApClient use (Location::GetName()), not the short spoiler names.
+constexpr const char* kCheckCandidates[] = { "KF Mido Top Left Chest", "KF Mido Top Right Chest",
+                                             "KF Mido Bottom Left Chest", "KF Mido Bottom Right Chest",
+                                             "KF Kokiri Sword Chest" };
 
 bool sCheckPending = false;
 bool sDiePending = false;

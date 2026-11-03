@@ -64,7 +64,7 @@ only in autotest mode (`Autotest/AutotestActions.cpp`); the bridge code itself h
   `ItemLocation::SetCheckStatus(RCSHOW_COLLECTED)` fires `OnRandoSetCheckStatus`, which the bridge turns into
   `ApClient::SendLocationChecks`. It is the last step of `RandomizerOnItemReceiveHandler` (a chest pickup); setting the
   chest flag instead would also run the get-item queue and animation, which need Link in the scene and free to act. The
-  check is the first of Mido Top Left / Top Right / Bottom Left / Bottom Right Chest and Kokiri Sword Chest that the
+  check is the first of KF Mido Top Left / Top Right / Bottom Left / Bottom Right Chest and KF Kokiri Sword Chest that the
   server knows as a location of this slot and that is still open. All are reachable at game start: Mido's house is never
   locked and the sword chest is in the forest itself (a preset can remove one, hence the list). The result then shows
   `checkCollected` and, once sent, the name in `checksSentNames`.
