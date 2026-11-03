@@ -1,5 +1,6 @@
 #include "soh/Network/Archipelia/Options/OptionCheck.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace Archipelia {
@@ -82,6 +83,35 @@ bool CheckRange(const OptionDef& def, const Json& value, Json& stored, std::stri
     return true;
 }
 
+// A set or list: an array of names listed in def.names. A set refuses a name given twice. Stored as given.
+bool CheckNameList(const OptionDef& def, const Json& value, Json& stored, std::string& error) {
+    if (!value.is_array()) {
+        return Fail(def, "expected a list of names, got " + DescribeValue(value) + ".", error);
+    }
+    for (const Json& name : value) {
+        const bool listed = name.is_string() &&
+                            std::find(def.names.begin(), def.names.end(), name.get<std::string>()) != def.names.end();
+        if (!listed) {
+            std::string allowed;
+            for (const std::string& entry : def.names) {
+                allowed += (allowed.empty() ? "" : ", ") + entry;
+            }
+            return Fail(def, DescribeValue(name) + " is not one of: " + allowed + ".", error);
+        }
+    }
+    if (def.kind == OptionKind::Set) {
+        for (size_t i = 0; i < value.size(); i++) {
+            for (size_t j = 0; j < i; j++) {
+                if (value[j] == value[i]) {
+                    return Fail(def, DescribeValue(value[i]) + " is listed twice in a set.", error);
+                }
+            }
+        }
+    }
+    stored = value;
+    return true;
+}
+
 } // namespace
 
 bool CheckOptionValue(const OptionDef& def, const Json& value, Json& stored, std::string& error) {
@@ -91,7 +121,8 @@ bool CheckOptionValue(const OptionDef& def, const Json& value, Json& stored, std
             stored = own->value;
             return true;
         }
-        if (def.kind != OptionKind::Text && def.kind != OptionKind::Dict) {
+        if (def.kind != OptionKind::Text && def.kind != OptionKind::Dict && def.kind != OptionKind::Set &&
+            def.kind != OptionKind::List) {
             return Fail(def,
                         "\"random\" is a roll for Archipelago to decide, which a player file from a client does not "
                         "use. Give a fixed value.",
@@ -121,6 +152,9 @@ bool CheckOptionValue(const OptionDef& def, const Json& value, Json& stored, std
             }
             stored = value;
             return true;
+        case OptionKind::Set:
+        case OptionKind::List:
+            return CheckNameList(def, value, stored, error);
     }
     return Fail(def, "unknown option kind.", error);
 }

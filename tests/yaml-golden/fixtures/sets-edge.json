@@ -1,0 +1,9 @@
+{
+  "slot": "Lists",
+  "game": "Golden Test Game",
+  "values": {
+    "tricks_in_logic": [],
+    "route": ["Say \"hi\"", "Plain Trick", "Say \"hi\"", "yes"],
+    "hidden_items": []
+  }
+}

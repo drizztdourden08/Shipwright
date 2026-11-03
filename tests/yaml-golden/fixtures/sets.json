@@ -1,0 +1,10 @@
+{
+  "slot": "Sets",
+  "game": "Golden Test Game",
+  "description": "Sets and lists",
+  "values": {
+    "tricks_in_logic": ["Plain Trick", "Hammer: Jump", "Say \"hi\"", "yes", "1st Trick", "café"],
+    "route": [],
+    "hidden_items": ["Key"]
+  }
+}

@@ -9,5 +9,8 @@
   { "key": "seed_text", "type": "text", "displayName": "Seed", "description": "The profile seed.", "default": "" },
   { "key": "flavor_text", "type": "text", "displayName": "Flavor", "description": "Free text.", "default": "plain words" },
   { "key": "quirky_choice", "type": "choice", "displayName": "Quirky choice", "description": "Choice values that need quoting.", "default": "yes", "choices": [{ "value": "yes", "id": 0 }, { "value": "no", "id": 1 }, { "value": "null", "id": 2 }, { "value": "1st quest", "id": 3 }, { "value": "a: b", "id": 4 }, { "value": "café", "id": 5 }, { "value": "plain words", "id": 6 }], "numeric": false },
-  { "key": "extra_data", "type": "dict", "displayName": "Extra data", "description": "A free dictionary.", "default": {} }
+  { "key": "extra_data", "type": "dict", "displayName": "Extra data", "description": "A free dictionary.", "default": {} },
+  { "key": "tricks_in_logic", "type": "set", "displayName": "Tricks in logic", "description": "Tricks the logic may expect; names that need quoting.", "default": [], "names": ["Hammer: Jump", "Say \"hi\"", "yes", "Plain Trick", "1st Trick", "café"] },
+  { "key": "route", "type": "list", "displayName": "Route", "description": "An ordered list; a name may repeat.", "default": ["Plain Trick"], "names": ["Hammer: Jump", "Say \"hi\"", "yes", "Plain Trick", "1st Trick", "café"] },
+  { "key": "hidden_items", "type": "set", "displayName": "Hidden items", "description": "A small set.", "default": ["Map"], "names": ["Map", "Compass", "Key"] }
 ]

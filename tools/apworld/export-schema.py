@@ -6,7 +6,7 @@ world's `options_dataclass` and `option_groups`, and writes:
 
   options.json        the flat list of option rows, exactly the format parsed by the client-kit's
                       `parseOptionSchema` (key, type, displayName, description, default,
-                      choices, numeric, range). Nothing else is added to the rows.
+                      choices, numeric, range, names). Nothing else is added to the rows.
   options.meta.json   what the client-kit format has no place for: the option groups (in the
                       world's display order) and the world's presets, with every value encoded
                       the way options.json encodes it.
@@ -117,17 +117,28 @@ def kind_of(option_cls: type, opts: Any) -> str | None:
         return "text"
     if issubclass(option_cls, opts.OptionDict):  # includes OptionCounter and ItemDict
         return "dict"
+    if issubclass(option_cls, opts.OptionSet):  # includes ItemSet and LocationSet
+        return "set"
+    if issubclass(option_cls, opts.OptionList):
+        return "list"
     return None
 
 
+def names_of(option_cls: Any, world: Any) -> list[str]:
+    """The names a set or list may hold: its valid_keys, or the world's item/location names for ItemSet/LocationSet."""
+    keys = set(getattr(option_cls, "valid_keys", None) or ())
+    if not keys and getattr(option_cls, "verify_item_name", False):
+        keys = set(world.item_names)
+    if not keys and getattr(option_cls, "verify_location_name", False):
+        keys = set(world.location_names)
+    return sorted(keys)
+
+
 def skip_reason(option_cls: type, opts: Any) -> str:
-    if issubclass(option_cls, (opts.OptionSet, opts.OptionList)):
-        return ("a list of values: the client-kit has no list row, and its dict row only holds a plain "
-                "object, which Archipelago would not read as a set or list")
-    return "no client-kit row kind (toggle, choice, range, text, dict) can hold this option type"
+    return "no client-kit row kind (toggle, choice, range, text, dict, set, list) can hold this option type"
 
 
-def row_of(key: str, option_cls: type, kind: str, opts: Any) -> dict[str, Any]:
+def row_of(key: str, option_cls: type, kind: str, opts: Any, world: Any) -> dict[str, Any] | None:
     row: dict[str, Any] = {"key": key, "type": kind}
     display = getattr(option_cls, "display_name", None)
     row["displayName"] = display if isinstance(display, str) and display else key
@@ -164,11 +175,22 @@ def row_of(key: str, option_cls: type, kind: str, opts: Any) -> dict[str, Any]:
         row["default"] = dict(default) if default else {}
         if getattr(option_cls, "valid_keys", None):
             note(key, "valid_keys of the dict are not expressible")
+    elif kind in ("set", "list"):
+        names = names_of(option_cls, world)
+        listed = sorted(default) if kind == "set" else list(default)
+        if not names:
+            skip(key, option_cls.__name__, "a set or list without valid_keys: the client-kit needs a non-empty names list")
+            return None
+        if any(name not in names for name in listed):
+            skip(key, option_cls.__name__, "the default holds a name that is not in valid_keys")
+            return None
+        row["default"] = listed
+        row["names"] = names
 
     if description:
         row["description"] = description
     # Same field order as the other worlds' exporters: key, type, displayName, description, default, ...
-    order = ["key", "type", "displayName", "description", "default", "choices", "numeric", "range"]
+    order = ["key", "type", "displayName", "description", "default", "choices", "numeric", "range", "names"]
     return {name: row[name] for name in order if name in row}
 
 
@@ -218,7 +240,9 @@ def main() -> int:
         if kind is None:
             skip(key, option_cls.__name__, skip_reason(option_cls, opts))
             continue
-        rows.append(row_of(key, option_cls, kind, opts))
+        row = row_of(key, option_cls, kind, opts, world)
+        if row is not None:
+            rows.append(row)
 
     exported = {row["key"] for row in rows}
     for group in groups_out:

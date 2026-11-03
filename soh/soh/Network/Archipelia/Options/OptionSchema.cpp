@@ -3,6 +3,9 @@
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include <unordered_set>
+
+#include "soh/Network/Archipelia/Options/OptionCheck.h"
 
 namespace Archipelia {
 
@@ -17,7 +20,8 @@ struct KindName {
 
 const KindName kKindNames[] = {
     { "toggle", OptionKind::Toggle }, { "choice", OptionKind::Choice }, { "range", OptionKind::Range },
-    { "text", OptionKind::Text },     { "dict", OptionKind::Dict },
+    { "text", OptionKind::Text },     { "dict", OptionKind::Dict },     { "set", OptionKind::Set },
+    { "list", OptionKind::List },
 };
 
 bool ParseChoices(const Json* raw, OptionDef& def) {
@@ -43,6 +47,40 @@ bool ParseRange(const Json* raw, OptionDef& def) {
         return false;
     }
     return def.rangeMin <= def.rangeMax;
+}
+
+// A non-empty list of non-empty texts without a repeat.
+bool ParseNames(const Json* raw, OptionDef& def, std::string& problem) {
+    std::unordered_set<std::string> seen;
+    if (raw == nullptr || !raw->is_array() || raw->empty()) {
+        problem = "a set or list needs a non-empty \"names\" list of texts.";
+        return false;
+    }
+    for (const Json& candidate : *raw) {
+        if (!candidate.is_string() || candidate.get<std::string>().empty()) {
+            problem = "a set or list needs a non-empty \"names\" list of texts.";
+            return false;
+        }
+        if (!seen.insert(candidate.get<std::string>()).second) {
+            problem = "\"names\" lists a name twice.";
+            return false;
+        }
+        def.names.push_back(candidate.get<std::string>());
+    }
+    return true;
+}
+
+void ParseNameList(const Json& raw, const std::string& label, OptionDef& def, Problems& problems) {
+    std::string problem;
+    if (!ParseNames(JsonField(raw, "names"), def, problem)) {
+        problems.push_back(label + ": " + problem);
+        return;
+    }
+    Json stored;
+    std::string error;
+    if (def.hasDefault && !CheckOptionValue(def, def.defaultValue, stored, error)) {
+        problems.push_back("default of " + error);
+    }
 }
 
 void ParseDetails(const Json& raw, const std::string& label, OptionDef& def, Problems& problems) {
@@ -73,6 +111,9 @@ void ParseDetails(const Json& raw, const std::string& label, OptionDef& def, Pro
     if (def.kind == OptionKind::Range && !ParseRange(JsonField(raw, "range"), def)) {
         problems.push_back(label + ": a range needs \"range\" as { min, max } with min not above max.");
     }
+    if (def.kind == OptionKind::Set || def.kind == OptionKind::List) {
+        ParseNameList(raw, label, def, problems);
+    }
 }
 
 // Returns true when the row is usable. Problems are appended for every defect found.
@@ -99,7 +140,7 @@ bool ParseRow(const Json& raw, size_t index, OptionDef& def, Problems& problems)
         }
     }
     if (!typeOk) {
-        problems.push_back(label + ": \"type\" must be one of toggle, choice, range, text, dict.");
+        problems.push_back(label + ": \"type\" must be one of toggle, choice, range, text, dict, set, list.");
     }
     if (!keyOk || !typeOk) {
         return false;

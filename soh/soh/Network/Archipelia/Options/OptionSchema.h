@@ -15,7 +15,8 @@
 
 namespace Archipelia {
 
-enum class OptionKind { Toggle, Choice, Range, Text, Dict };
+// Set and List hold a list of names out of OptionDef::names. A Set refuses a name given twice, a List does not.
+enum class OptionKind { Toggle, Choice, Range, Text, Dict, Set, List };
 
 struct OptionChoice {
     std::string value;
@@ -35,6 +36,8 @@ struct OptionDef {
     // Range rows
     double rangeMin = 0;
     double rangeMax = 0;
+    // Set and List rows: the names the value may hold, in the order of the file
+    std::vector<std::string> names;
     // The row asks the UI not to let the player change it. The model itself does not refuse a Set.
     bool locked = false;
 };

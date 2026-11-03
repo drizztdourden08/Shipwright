@@ -53,7 +53,9 @@ struct ParsedPlayerYaml {
 // Weighted options (`option: {value: weight}` or the block form) are reduced to the value with the highest
 // weight (the first one on a tie); name and game may be weighted the same way. The sections of other games and
 // the keys requires, triggers are ignored with a warning. For a choice, a number that is not a choice value is
-// taken as the choice's id, and an unquoted yes/no/on/off/true/false as the matching choice name.
+// taken as the choice's id, and an unquoted yes/no/on/off/true/false as the matching choice name. A set or list
+// option takes a block or flow sequence of its names (quote a name YAML would read as a number or yes/no); a name
+// that is not listed, or one given twice in a set, leaves the option out with a warning.
 //
 // Not supported (an error unless noted): several documents; anchors, aliases, tags and merge keys; block scalars
 // (| and >); multi line scalars and flow collections; complex "? key" keys; tabs for indentation; underscores

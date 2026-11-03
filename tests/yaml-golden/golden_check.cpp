@@ -132,6 +132,10 @@ void CheckRefusals(Report& report, const OptionSchema& schema) {
         { "accessibility", "sideways" }, { "seed_text", 5 },          { "mystery", 1 },
         { "death_link", "random" },     { "heat_offset", -11 },      { "extra_data", Json::array() },
         { "capacity_mode", "3" },       { "dungeon_count", "5" },
+        // set and list: a name that is not listed, a repeat in a set, a text instead of a list, a roll
+        { "tricks_in_logic", Json::array({ "nope" }) },       { "tricks_in_logic", Json::array({ "yes", "yes" }) },
+        { "tricks_in_logic", "yes" },                         { "tricks_in_logic", "random" },
+        { "route", Json::array({ 1 }) },                      { "route", Json::object() },
     };
     for (const auto& [key, value] : refused) {
         std::string error;
@@ -140,6 +144,7 @@ void CheckRefusals(Report& report, const OptionSchema& schema) {
     }
     report.Expect(values.Set("shop_shuffle", "random"), "an own random choice is taken");
     report.Expect(values.Set("dungeon_count", 5.0), "a whole float is a whole number");
+    report.Expect(values.Set("route", Json::array({ "yes", "yes" })), "a list may repeat a name");
 
     const OptionValues fresh(schema);
     OptionValues restored(schema);
@@ -167,6 +172,9 @@ void CheckSchemaErrors(Report& report) {
     const char* const badSchemas[] = {
         "{", "{}", "[1]", R"([{"type":"toggle"}])", R"([{"key":"a","type":"nope"}])", R"([{"key":"a","type":"choice"}])",
         R"([{"key":"a","type":"range","range":{"min":5,"max":1}}])", R"([{"key":"a","type":"toggle"},{"key":"a","type":"text"}])",
+        R"([{"key":"a","type":"set"}])", R"([{"key":"a","type":"list","names":[]}])",
+        R"([{"key":"a","type":"set","names":["x","x"]}])", R"([{"key":"a","type":"set","names":["x"],"default":["y"]}])",
+        R"([{"key":"a","type":"set","names":["x"],"default":["x","x"]}])",
     };
     for (const char* text : badSchemas) {
         OptionSchema schema;

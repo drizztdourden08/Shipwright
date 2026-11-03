@@ -4,7 +4,8 @@
   "minimumApVersion": "0.6.7",
   "groups": [
     { "name": "Game Options", "startCollapsed": false, "options": ["progression_balancing", "accessibility", "death_link", "shop_shuffle", "capacity_mode", "dungeon_count", "heat_offset"] },
-    { "name": "Text", "startCollapsed": true, "options": ["seed_text", "flavor_text", "quirky_choice", "extra_data"] }
+    { "name": "Text", "startCollapsed": true, "options": ["seed_text", "flavor_text", "quirky_choice", "extra_data"] },
+    { "name": "Lists", "startCollapsed": false, "options": ["tricks_in_logic", "route", "hidden_items"] }
   ],
   "presets": {
     "Hard Mode": {

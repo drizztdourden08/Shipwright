@@ -115,8 +115,10 @@ void ImportOption(ParsedPlayerYaml& result, const OptionSchema& schema, const st
                                                          : ": not an option of this schema, left out."));
         return;
     }
+    const bool takesObject = def->kind == OptionKind::Dict;
+    const bool takesArray = def->kind == OptionKind::Set || def->kind == OptionKind::List;
     Json value = node;
-    if (node.is_object() && def->kind != OptionKind::Dict) {
+    if (node.is_object() && !takesObject) {
         std::string picked;
         std::string problem;
         if (!PickWeighted(node, picked, problem)) {
@@ -124,7 +126,7 @@ void ImportOption(ParsedPlayerYaml& result, const OptionSchema& schema, const st
             return;
         }
         value = def->kind == OptionKind::Text ? Json(picked) : ResolveYamlScalar(picked);
-    } else if (node.is_array() && def->kind != OptionKind::Dict) {
+    } else if (node.is_array() && !takesObject && !takesArray) {
         result.warnings.push_back(key + ": a list is not a value of this option, left out.");
         return;
     } else if (def->kind == OptionKind::Text && node.is_number()) {

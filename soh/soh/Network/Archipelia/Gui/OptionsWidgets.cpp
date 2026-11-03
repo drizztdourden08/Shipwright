@@ -1,6 +1,7 @@
 #include "OptionsWidgets.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdint>
 #include <limits>
 #include <unordered_map>
@@ -205,6 +206,113 @@ static bool DrawDict(const OptionDef& def, OptionsState& state) {
     return changed;
 }
 
+// Per set or list option: the text in its filter box.
+static std::unordered_map<std::string, std::string> sNameFilters;
+
+static std::string Lowered(std::string text) {
+    std::transform(text.begin(), text.end(), text.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return text;
+}
+
+static bool ListHas(const Json* list, const std::string& name) {
+    if (list == nullptr || !list->is_array()) {
+        return false;
+    }
+    return std::any_of(list->begin(), list->end(),
+                       [&](const Json& item) { return item.is_string() && item.get<std::string>() == name; });
+}
+
+// The list after every name in 'touched' was selected or (when 'select' is false) cleared. A set is rebuilt in the
+// order of the row's names; a list keeps the order it has and gains new names at the end.
+static Json WithNames(const OptionDef& def, const Json* stored, const std::vector<std::string>& touched, bool select) {
+    Json kept = Json::array();
+    if (stored != nullptr && stored->is_array()) {
+        for (const Json& item : *stored) {
+            const bool cleared = !select && item.is_string() &&
+                                 std::find(touched.begin(), touched.end(), item.get<std::string>()) != touched.end();
+            if (!cleared) {
+                kept.push_back(item);
+            }
+        }
+    }
+    for (const std::string& name : touched) {
+        if (select && !ListHas(&kept, name)) {
+            kept.push_back(name);
+        }
+    }
+    if (def.kind != OptionKind::Set) {
+        return kept;
+    }
+    Json ordered = Json::array();
+    for (const std::string& name : def.names) {
+        if (ListHas(&kept, name)) {
+            ordered.push_back(name);
+        }
+    }
+    return ordered;
+}
+
+// A set or list: a filter box, buttons for the names shown, and a scrollable checklist of every allowed name.
+static bool DrawNameList(const OptionDef& def, OptionsState& state) {
+    const Json* stored = state.Values().Get(def.key);
+    const size_t count = stored != nullptr && stored->is_array() ? stored->size() : 0;
+    ImGui::TextUnformatted((def.displayName.empty() ? def.key : def.displayName).c_str());
+    Tooltip(def.description);
+    ImGui::SameLine();
+    ImGui::TextDisabled("%zu of %zu selected", count, def.names.size());
+
+    std::string& filter = sNameFilters[def.key];
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Filter");
+    ImGui::SameLine();
+    InputOptions filterOptions =
+        InputOptions().Tooltip("Show only the names that contain this text.").Color(THEME_COLOR);
+    filterOptions.Size(ImVec2(ImGui::GetFontSize() * 14.0f, 0));
+    InputString("##filter", &filter, filterOptions);
+
+    const std::string needle = Lowered(filter);
+    std::vector<size_t> shown;
+    for (size_t i = 0; i < def.names.size(); i++) {
+        if (needle.empty() || Lowered(def.names[i]).find(needle) != std::string::npos) {
+            shown.push_back(i);
+        }
+    }
+    std::vector<std::string> touched;
+    bool select = false;
+    ImGui::SameLine();
+    if (Button("Select shown", ButtonOptions().Size(Sizes::Inline).Color(THEME_COLOR))) {
+        select = true;
+        for (const size_t i : shown) {
+            touched.push_back(def.names[i]);
+        }
+    }
+    ImGui::SameLine();
+    if (Button("Clear shown", ButtonOptions().Size(Sizes::Inline).Color(THEME_COLOR))) {
+        for (const size_t i : shown) {
+            touched.push_back(def.names[i]);
+        }
+    }
+
+    if (ImGui::BeginChild("##names", ImVec2(0, ImGui::GetTextLineHeightWithSpacing() * 10.0f), true)) {
+        for (const size_t i : shown) {
+            bool on = ListHas(stored, def.names[i]);
+            const std::string label = def.names[i] + "##" + std::to_string(i);
+            if (Checkbox(label.c_str(), &on, CheckboxOptions().Color(THEME_COLOR))) {
+                select = on;
+                touched.assign(1, def.names[i]);
+            }
+        }
+        if (shown.empty()) {
+            ImGui::TextDisabled("No name matches the filter.");
+        }
+    }
+    ImGui::EndChild();
+
+    // Applied after the loop: the new value replaces the stored one the loop was reading.
+    return !touched.empty() && ApplyEdit(state, def, WithNames(def, stored, touched, select));
+}
+
 bool DrawOptionWidget(const OptionDef& def, OptionsState& state) {
     ImGui::PushID(def.key.c_str());
     bool changed = false;
@@ -224,8 +332,10 @@ bool DrawOptionWidget(const OptionDef& def, OptionsState& state) {
         case OptionKind::Dict:
             changed = DrawDict(def, state);
             break;
-            // TODO: a future OptionKind::List (tricks_in_logic and other set options) gets its widget here, e.g. a
-            // searchable multi-select over the row's allowed entries.
+        case OptionKind::Set:
+        case OptionKind::List:
+            changed = DrawNameList(def, state);
+            break;
     }
     ShowRowError(def.key);
     ImGui::PopID();
