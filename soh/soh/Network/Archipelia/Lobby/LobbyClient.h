@@ -33,6 +33,8 @@ class LobbyClient {
         bool preflight = true;                // lobby.info before hello on a fresh join
         std::string caFile;                   // PEM bundle for CA-signed servers, empty = system default paths
         std::string pinnedFingerprint;        // SHA-256 hex of a certificate to trust, empty = trust on first use
+        std::string resumeToken;              // secret: a saved member token, sent as hello.resume (skips lobby.info)
+        std::string resumeMemberId;           // the member id that went with resumeToken
     };
 
     LobbyClient() = default;
@@ -53,6 +55,10 @@ class LobbyClient {
     // The certificate fingerprint seen on the TLS connection, to remember as the pin (empty for ws://).
     std::string Fingerprint() const;
     bool LoopbackLobby() const { return mLoopback; }
+    // The member token to save for resuming (secret: never log or show). Empty before welcome and after leaving.
+    std::string Token() const { return mState.token; }
+    // True once the token is dead or was dropped by leaving: the owner must delete its saved copy.
+    bool ForgetToken() const { return mState.forgetToken; }
     // Bytes of the file in flight that were handed to the socket.
     int64_t UploadSentBytes() const { return mSentBytes.load(); }
 

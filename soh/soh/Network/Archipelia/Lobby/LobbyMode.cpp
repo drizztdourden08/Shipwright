@@ -4,11 +4,15 @@
 #include <map>
 #include <memory>
 
+#include <libultraship/bridge/consolevariablebridge.h>
 #include <ship/Context.h>
+#include <ship/window/Window.h>
+#include <ship/window/gui/Gui.h>
 #include <spdlog/spdlog.h>
 
 #include "LobbyClient.h"
 #include "LobbyUploads.h"
+#include "LobbyCVars.h"
 #include "WorldProof.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Network/Archipelia/Archipelago/ApClient.h"
@@ -109,6 +113,77 @@ void HandOff(const StartedRoom& room) {
     }
 }
 
+// The saved seat. The token is bound to the address and lobby code it was issued for, so a changed address or code
+// never sends it somewhere else. It is a secret: never logged.
+struct Seat {
+    std::string token;
+    std::string memberId;
+    std::string address;
+    std::string code;
+};
+
+std::string CVarText(const char* name) {
+    const char* value = CVarGetString(name, "");
+    return value == nullptr ? std::string() : std::string(value);
+}
+
+void RequestCVarSave() {
+    Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
+}
+
+Seat LoadSeat() {
+    return { CVarText(CVAR_LOBBY_TOKEN), CVarText(CVAR_LOBBY_MEMBER_ID), CVarText(CVAR_LOBBY_SEAT_ADDRESS),
+             CVarText(CVAR_LOBBY_SEAT_CODE) };
+}
+
+// A usable seat for this address and (normalized) code, else an empty token.
+Seat MatchingSeat(const std::string& address, const std::string& normalizedCode) {
+    Seat seat = LoadSeat();
+    if (seat.token.empty() || seat.address != address || seat.code != normalizedCode) {
+        return Seat();
+    }
+    return seat;
+}
+
+std::string sSeatCode;       // normalized code of the running session
+std::string sSavedToken;     // what the CVars hold now, to write only on a change
+std::string sSavedMemberId;
+
+void SaveSeat(const std::string& token, const std::string& memberId) {
+    CVarSetString(CVAR_LOBBY_TOKEN, token.c_str());
+    CVarSetString(CVAR_LOBBY_MEMBER_ID, memberId.c_str());
+    CVarSetString(CVAR_LOBBY_SEAT_ADDRESS, sAddress.c_str());
+    CVarSetString(CVAR_LOBBY_SEAT_CODE, sSeatCode.c_str());
+    RequestCVarSave();
+    sSavedToken = token;
+    sSavedMemberId = memberId;
+}
+
+void ForgetSeat() {
+    if (!LoadSeat().token.empty() || !sSavedToken.empty()) {
+        CVarClear(CVAR_LOBBY_TOKEN);
+        CVarClear(CVAR_LOBBY_MEMBER_ID);
+        CVarClear(CVAR_LOBBY_SEAT_ADDRESS);
+        CVarClear(CVAR_LOBBY_SEAT_CODE);
+        RequestCVarSave();
+    }
+    sSavedToken.clear();
+    sSavedMemberId.clear();
+}
+
+// Keeps the saved seat equal to the lobby's: written after welcome, deleted when the token died or we left.
+void SyncSeat() {
+    const std::string token = sClient.Token();
+    if (!token.empty()) {
+        const std::string memberId = sClient.View().memberId;
+        if (token != sSavedToken || memberId != sSavedMemberId) {
+            SaveSeat(token, memberId);
+        }
+    } else if (sClient.ForgetToken() && !sSavedToken.empty()) {
+        ForgetSeat();
+    }
+}
+
 void RegisterLobbyPump() {
     COND_HOOK(OnGameFrameUpdate, true, []() { Poll(); });
 }
@@ -117,7 +192,8 @@ RegisterShipInitFunc sRegisterLobbyPump(RegisterLobbyPump);
 
 } // namespace
 
-bool Start(const std::string& address, const std::string& code, const std::string& slot, const std::string& yaml) {
+bool Start(const std::string& address, const std::string& code, const std::string& slot, const std::string& yaml,
+           const std::string& displayName) {
     sError.clear();
     sHandedOff = false;
     sHandedUri.clear();
@@ -147,7 +223,7 @@ bool Start(const std::string& address, const std::string& code, const std::strin
     auto plan = std::make_shared<HelloData>();
     plan->lobbyCode = *normalized;
     plan->client = BuildClientInfo(world.hasProof);
-    plan->displayName = slot;
+    plan->displayName = displayName.empty() ? slot : displayName;
     plan->archipelagoVersion = kClientArchipelagoVersion;
     plan->capabilities = { "slots.yaml", "worlds.upload" };
     plan->worlds.push_back(world.entry);
@@ -169,6 +245,13 @@ bool Start(const std::string& address, const std::string& code, const std::strin
     if (!cert.empty() && std::filesystem::exists(cert, ec)) {
         config.caFile = cert;
     }
+    // A saved seat for this very lobby is resumed (hello.resume): no lobby.info, no new member.
+    const Seat seat = MatchingSeat(address, *normalized);
+    config.resumeToken = seat.token;
+    config.resumeMemberId = seat.memberId;
+    sSeatCode = *normalized;
+    sSavedToken = seat.token;
+    sSavedMemberId = seat.memberId;
     const auto pin = sPins.find(address);
     if (pin != sPins.end()) {
         config.pinnedFingerprint = pin->second;
@@ -194,6 +277,12 @@ void Leave() {
     sHandedUri.clear();
     sHandedSlot.clear();
     sError.clear();
+    ForgetSeat(); // leaving ends the membership, with or without a running session
+}
+
+bool HasSavedSeat(const std::string& address, const std::string& code) {
+    const std::optional<std::string> normalized = NormalizeLobbyCode(code);
+    return normalized && !MatchingSeat(address, *normalized).token.empty();
 }
 
 void Poll() {
@@ -201,6 +290,7 @@ void Poll() {
         return;
     }
     sClient.Pump();
+    SyncSeat();
     while (const std::optional<StartedRoom> room = sClient.TakeRoom()) {
         HandOff(*room);
     }

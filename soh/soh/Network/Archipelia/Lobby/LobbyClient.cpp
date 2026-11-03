@@ -67,6 +67,8 @@ void LobbyClient::Start(Config config) {
     mRooms.clear();
     mSentBytes = 0;
     mState = NewSession(mConfig.plan, mConfig.preflight);
+    mState.token = mConfig.resumeToken; // a saved seat: OnConnected sends hello with it instead of lobby.info
+    mState.memberId = mConfig.resumeMemberId;
 
     TransportEvents events;
     events.onOpen = [this] {
