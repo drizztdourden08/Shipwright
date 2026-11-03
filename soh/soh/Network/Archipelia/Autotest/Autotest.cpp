@@ -190,9 +190,43 @@ void Join() {
 
 // ---- Stage ----------------------------------------------------------------------------------------------------------
 
+// A failed generation does not end the lobby session (the host may start again and lobby.started still follows), so
+// the autotest gives it a grace period: when LobbyView::lastFailure stays set and no lobby.started follows within
+// this long, the run fails with the server's reason. A new failure text restarts the wait.
+constexpr std::chrono::seconds kGenerationRetryWait{ 15 };
+bool sGenerationFailureSeen = false;
+std::string sGenerationFailureText;
+Clock::time_point sGenerationFailureAt;
+
+std::string GenerationFailureText() {
+    if (sConfig.mode != "lobby" || !sJoinStarted) {
+        return std::string();
+    }
+    const Lobby::LobbyView view = LobbyMode::State();
+    if (!view.lastFailure || view.phase == Lobby::LobbyPhase::Started) {
+        sGenerationFailureSeen = false;
+        return std::string();
+    }
+    const Clock::time_point now = Clock::now();
+    if (!sGenerationFailureSeen || sGenerationFailureText != view.lastFailure->message) {
+        sGenerationFailureSeen = true;
+        sGenerationFailureText = view.lastFailure->message;
+        sGenerationFailureAt = now;
+        return std::string();
+    }
+    if (now - sGenerationFailureAt < kGenerationRetryWait) {
+        return std::string();
+    }
+    return "the lobby failed to start the room and the host did not try again within 15 s: " + sGenerationFailureText;
+}
+
 std::string FailureText() {
     if (!FileError().empty()) {
         return FileError();
+    }
+    const std::string generation = GenerationFailureText();
+    if (!generation.empty()) {
+        return generation;
     }
     if (ArchipeliaService::GetInstance().GetStatus() != Status::Failed) {
         return std::string();

@@ -9,19 +9,23 @@ namespace Archipelia::Lobby::Detail {
 
 namespace {
 
-// The lobby failed to generate or host the multiworld: the session is over, with the server's reason as the error
-// text (lobby.failed message, else its stage), or a plain sentence when no reason came. `stage` is what failed
-// (generate, host), kept in Problem::field.
-void FailGeneration(Step& s, const std::string& stage) {
-    LobbyState& st = s.state;
+// The lobby failed to generate or host the multiworld. This is not the end of the session: the host can fix the cause
+// and start again (the lobby goes back to locked, then generating), so the failure is only recorded in
+// LobbyState::lastFailure, with the server's reason as the text (lobby.failed message), and the session stays in its
+// phase, connected, to take a later lobby.started. `stage` is what failed (generate, host), kept in Problem::field.
+// `reason` empty = the server gave none (a failed lobby.state or lobby.progress): a plain sentence, which never
+// replaces a failure already recorded. The lobby.failed that follows such a state carries the reason and replaces it.
+void RecordGenerationFailure(LobbyState& st, const std::string& stage, const std::string& reason) {
+    if (reason.empty() && st.lastFailure) {
+        return;
+    }
     Problem p;
     p.code = "generation-failed";
     p.field = stage;
-    p.message = st.generationFailure.empty()
-                    ? std::string("The lobby failed to start the multiworld") +
-                          (stage.empty() ? std::string(".") : " (" + stage + ").")
-                    : st.generationFailure;
-    Fail(s, std::move(p), false, false);
+    p.message = reason.empty() ? std::string("The lobby failed to start the multiworld") +
+                                     (stage.empty() ? std::string(".") : " (" + stage + ").")
+                               : reason;
+    st.lastFailure = std::move(p);
 }
 
 } // namespace
@@ -122,7 +126,6 @@ void OnLobbyState(Step& s, const LobbyStateMsg& m) {
     if (!st.welcomed) {
         return;
     }
-    const bool firstState = !st.stateSeen;
     st.stateSeen = true;
     st.serverPhase = m.phase;
     st.othersApproved = m.othersApproved;
@@ -151,12 +154,10 @@ void OnLobbyState(Step& s, const LobbyStateMsg& m) {
         Fail(s, std::move(p), true, false);
         return;
     }
-    if (m.phase == ServerPhase::Failed && firstState) {
-        // The first state of a connection is the lobby as it already was (a resume after the failure): no lobby.failed
-        // follows, so this ends the session. Mid-session the server sends the state just before lobby.failed, which
-        // carries the reason, so that one waits for it.
-        FailGeneration(s, std::string());
-        return;
+    if (m.phase == ServerPhase::Failed) {
+        // The server sends this state just before lobby.failed, which carries the reason and replaces the plain
+        // sentence recorded here. After a resume no lobby.failed follows and the sentence stays.
+        RecordGenerationFailure(st, std::string(), std::string());
     }
     if (!st.uploadsStarted) {
         StartUploads(s);
@@ -172,7 +173,9 @@ void OnProgress(Step& s, const ProgressMsg& m) {
     st.progress = m.fraction;
     st.generationFailure.clear();
     if (m.phase == ServerPhase::Failed) {
-        FailGeneration(s, m.step);
+        RecordGenerationFailure(st, m.step, std::string());
+    } else {
+        st.lastFailure.reset(); // the host started again: a new attempt
     }
 }
 
@@ -201,6 +204,7 @@ void OnStarted(Step& s, const StartedMsg& m) {
     st.serverPhase = ServerPhase::Hosting;
     st.roomHosting = true;
     st.generationFailure.clear();
+    st.lastFailure.reset();
     st.reconnecting = false;
     st.current.reset();
     st.phase = LobbyPhase::Started;
@@ -210,7 +214,7 @@ void OnStarted(Step& s, const StartedMsg& m) {
 void OnLobbyFailed(Step& s, const FailedMsg& m) {
     s.state.serverPhase = ServerPhase::Failed;
     s.state.generationFailure = m.message.empty() ? m.stage : m.message;
-    FailGeneration(s, m.stage);
+    RecordGenerationFailure(s.state, m.stage, s.state.generationFailure);
 }
 
 void OnRoomStatus(Step& s, const RoomStatusMsg& m) {

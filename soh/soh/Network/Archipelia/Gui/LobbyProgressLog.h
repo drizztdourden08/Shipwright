@@ -25,6 +25,7 @@ struct ProgressLog {
     std::string problem;
     std::string wait; // what the Pending phase waits for, as last shown
     bool failed = false;
+    std::string generation; // the last failed generation shown (LobbyView::lastFailure)
 
     void Clear() {
         lines.clear();
@@ -34,6 +35,7 @@ struct ProgressLog {
         problem.clear();
         wait.clear();
         failed = false;
+        generation.clear();
     }
 
     // A new line closes the one still waiting.
@@ -45,7 +47,7 @@ struct ProgressLog {
     }
 
     void SetLast(const std::string& text) {
-        if (!lines.empty()) {
+        if (!lines.empty() && lines.back().mark == LogMark::Wait) {
             lines.back().text = text;
         }
     }
@@ -62,6 +64,12 @@ struct ProgressLog {
         if (view.problem && view.problem->message != problem) {
             problem = view.problem->message;
             Add(LogMark::Fail, "Note: " + problem);
+        }
+        if (view.lastFailure && view.lastFailure->message != generation) {
+            generation = view.lastFailure->message; // the lobby could not generate: the session stays, the host may retry
+            Add(LogMark::Fail, "The lobby could not start the room: " + generation);
+        } else if (!view.lastFailure) {
+            generation.clear();
         }
         if (view.phase == Lobby::LobbyPhase::Pending && view.phase == phase && PendingText(view) != wait) {
             wait = PendingText(view); // approved, and now the host checks the world or has to allow it

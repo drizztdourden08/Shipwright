@@ -115,6 +115,10 @@ struct LobbyState {
     std::optional<StartedRoom> room;
     std::optional<Problem> problem; // last non-fatal error
     std::optional<Problem> failure; // why the phase is Failed
+    // The lobby failed to generate or host the multiworld (lobby.failed, or a failed lobby.state / lobby.progress).
+    // Not terminal: the host can start again, so the phase stays and a later lobby.started still takes it to Started.
+    // Cleared by the next lobby.progress that is not a failure, and by lobby.started.
+    std::optional<Problem> lastFailure;
 };
 
 // Something the owner of the connection has to do after a transition.
@@ -182,6 +186,7 @@ struct LobbyView {
     bool roomHosting = false;
     std::optional<Problem> problem;
     std::optional<Problem> failure;
+    std::optional<Problem> lastFailure; // a failed generation the host may retry: the session goes on
 };
 
 LobbyView ViewOf(const LobbyState& state);

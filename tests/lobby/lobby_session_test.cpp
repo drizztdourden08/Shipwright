@@ -306,13 +306,11 @@ std::string Player::Play() {
 // What the session must end in, for the transcripts whose end is unambiguous. approval-join and internal-error end
 // with the player leaving (Idle); approval-join has been in Started just before (lobby.started). Ready needs every
 // own slot `ok`: open-join ends with the slot still `uploading` (ready is sent, the host has not checked it) and
-// resume-pending with it `checking`, so both end Pending. start-failure ends Failed: its lobby.failed ends the session
-// (the SoH client does not ride out a failed generation, the host starts a new join), so the later frames of the
-// transcript, the host's second start and lobby.started, are ignored.
+// resume-pending with it `checking`, so both end Pending.
 const std::map<std::string, LobbyPhase> kFinalPhase = {
     { "approval-join", LobbyPhase::Idle },        { "open-join", LobbyPhase::Pending },
     { "resume-pending", LobbyPhase::Pending },    { "resume-after-start", LobbyPhase::Started },
-    { "start-failure", LobbyPhase::Failed },      { "lobby-info", LobbyPhase::Hello },
+    { "start-failure", LobbyPhase::Started },     { "lobby-info", LobbyPhase::Hello },
     { "refused", LobbyPhase::Failed },            { "resume-refused", LobbyPhase::Failed },
     { "resume-invalid", LobbyPhase::Failed },     { "version-mismatch", LobbyPhase::Failed },
     { "lobby-locked", LobbyPhase::Failed },       { "lobby-closed", LobbyPhase::Failed },

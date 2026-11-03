@@ -20,10 +20,12 @@
 //   error         fatal -> Failed; non-fatal -> kept as the last problem (upload errors on the file in flight: one
 //                 retry for a hash mismatch, else Failed upload-failed)
 //   lobby.started any -> Started (effect RoomReady);   room.status with a new address -> RoomReady again
-//   lobby.failed  any -> Failed generation-failed, the error text is the server's reason (message, else the stage)
-//   lobby.state   phase failed: the first state of a connection (a resume after the failure) -> Failed; mid-session it
-//                 waits for the lobby.failed that follows it and carries the reason
-//   lobby.progress phase failed -> Failed generation-failed; any other progress is bookkeeping only
+//   lobby.failed  no phase change: records LobbyState::lastFailure (code generation-failed, the server's reason as the
+//                 text). A failed generation is not terminal, the host can start again, and the later lobby.started
+//                 still takes the session to Started.
+//   lobby.state   phase failed: records lastFailure with a plain sentence unless one is there; the lobby.failed that
+//                 follows it replaces the text with the reason
+//   lobby.progress phase failed: same as lobby.state; any other progress clears lastFailure (a new attempt)
 //   slots.ok: bookkeeping only (it starts the new uploads)
 //   OnClosed      Failed (closed early, rate limited, forbidden, ...) or a reconnect that resumes with the token
 
@@ -351,6 +353,7 @@ LobbyView ViewOf(const LobbyState& st) {
     v.roomHosting = st.roomHosting;
     v.problem = st.problem;
     v.failure = st.failure;
+    v.lastFailure = st.lastFailure;
     return v;
 }
 
