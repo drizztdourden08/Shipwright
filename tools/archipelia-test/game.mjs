@@ -140,3 +140,15 @@ export const sendCommandAndWait = async (commandPath, command, limitSeconds = 20
 };
 
 export const removeIfPresent = (file) => rmSync(file, { force: true });
+
+// The "capture" command: SoH shows `page` (options|lobby|server|console|hints), grabs the rendered frame and writes it
+// as a PNG to `path`. Resolves with SoH's entry from result.captures ({page, path, ok, panel, width, height, error}).
+export const captureCommand = async ({ watcher, commandPath, resultPath, page, path, limitSeconds = 30 }) => {
+  const norm = (text) => String(text ?? '').replaceAll('\\', '/').toLowerCase();
+  const want = norm(path);
+  const mine = (result) => (result?.captures ?? []).filter((entry) => norm(entry.path) === want);
+  const before = mine(readJson(resultPath)).length;
+  await sendCommandAndWait(commandPath, { cmd: 'capture', page, path: path.replaceAll('\\', '/') });
+  const result = await watcher.waitFor(`capture of ${page}`, (r) => mine(r).length > before, limitSeconds);
+  return mine(result).at(-1);
+};

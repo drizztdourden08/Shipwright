@@ -11,11 +11,15 @@
 //   AutotestFileSelect.cpp  new Randomizer file in saveSlot from the built seed, then load it (File Select path)
 //   AutotestResult.cpp      received-item tap on the AP bridge, watch items, result JSON
 //   AutotestActions.cpp     commands that exercise the bridge: check, die, goal; DeathLink tap and death bookkeeping
+//   AutotestCapture.cpp     "capture" command: open an Archipelia page, grab the rendered frame, write a PNG
+//   AutotestCaptureGpu.cpp  the frame grab itself (ImGui draw callback, DirectX 11 render target read back)
 //
-// Everything runs on the game thread (OnGameFrameUpdate / OnFileChooseMain), like ApClient and LobbyMode.
+// Everything runs on the game thread (OnGameFrameUpdate / OnFileChooseMain), like ApClient and LobbyMode, except the
+// frame grab callback, which the ImGui renderer backend runs while it renders the frame.
 
 #ifdef __cplusplus
 
+#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -42,6 +46,8 @@ struct Config {
     int timeoutSeconds = 600;
     std::vector<std::string> watchItems;
     bool deathLink = false;          // switch the DeathLink option (tag) on before the connection is made
+    int windowWidth = 0;             // "window": {"width", "height"}; 0 = at most 640x480 (the default small window)
+    int windowHeight = 0;
 };
 
 // ---- AutotestConfig.cpp
@@ -83,6 +89,33 @@ void InstallDeathMenuHook();
 // Result fields of the actions (checkCollected, deathKilled, deathReceived, deathApplied, deathSource, dying,
 // goalTriggered, actionError), merged into the result by BuildResult.
 Json ActionsResult();
+
+// ---- AutotestCapture.cpp
+// The "capture" command: shows one Archipelia page ("options", "lobby", "server", "console", "hints"), lets it draw for
+// a moment, copies the rendered frame (game and ImGui, as presented) to a PNG at `path`, then hides what it opened.
+// Requests are queued and done one at a time by TickCapture. Returns false (and logs) for a malformed command.
+bool HandleCapture(const Json& command);
+// Registers the GuiWindow that puts the frame grab callback into ImGui's draw data. Call once, only when active.
+void InstallCapture();
+// Every frame (Autotest.cpp OnFrame).
+void TickCapture();
+// {"captures": [{page, path, ok, panel, width, height, error}]}, merged into the result by BuildResult.
+Json CaptureResult();
+
+// ---- AutotestCaptureGpu.cpp
+// The renderer side of the capture: an ImGui draw callback, run by the ImGui renderer backend while it renders the
+// main viewport's foreground draw list (the last thing drawn before the frame is presented), that copies the bound
+// render target to CPU memory. DirectX 11 only (LUS's default on Windows); other backends report an error.
+struct FrameGrab {
+    int width = 0;
+    int height = 0;
+    std::vector<uint8_t> rgb; // width * height * 3, top row first
+    std::string error;        // set instead of pixels when the grab failed
+};
+// Called inside the ImGui frame (from a GuiWindow::Draw): queues the grab callback on the foreground draw list.
+void QueueFrameGrab();
+// Game thread: the grab of the frame QueueFrameGrab was called in, once the renderer has run it.
+bool TakeFrameGrab(FrameGrab* grab);
 
 } // namespace Archipelia::Autotest
 
