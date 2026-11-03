@@ -8,7 +8,9 @@ build the player YAML.
 
 `apworld.lock.json` pins what the script was written against: repo `HarbourMasters/Archipelago-SoH`,
 branch `oot-soh`, folder `worlds/oot_soh`, commit `7bd37c77ed3eb1939a694df4d8c191a17fef84ff`, world
-version 1.4.2, minimum Archipelago 0.6.7. The script does not fetch anything; check that commit out
+version 1.4.2, minimum Archipelago 0.6.7, and `archipelagoVersions` (optional, default
+`[minimumApVersion]`): the Archipelago versions listed as builds in the builds manifest (see below).
+The script does not fetch anything; check that commit out
 (a sparse checkout of `worlds/oot_soh` is enough) and pass its folder. Pass `--lock` to get a warning
 when the folder's `archipelago.json` version differs from the pin.
 
@@ -62,23 +64,25 @@ Importing Archipelago's `worlds` package loads the worlds bundled with that root
 newer and git, no npm install:
 
 ```
-node tools/apworld/build-apworld.mjs [--out build/archipelia-apworld] [--lock tools/apworld/apworld.lock.json] [--source <worlds/oot_soh folder>]
+node tools/apworld/build-apworld.mjs [--out build/archipelia-apworld] [--lock tools/apworld/apworld.lock.json] [--source <worlds/oot_soh folder>] [--app-version <text>]
 ```
 
 It fetches only `worlds/oot_soh` at the commit in `apworld.lock.json` (shallow, sparse, partial git
-fetch; it checks that `HEAD` is the pinned commit), adds `archipelago.json`, and writes
-`<out>/oot_soh.apworld`. One JSON line on stdout gives `file`, `sha256`, `size`, `commit` and the
-manifest. `--source` packs a folder you already have (it must be at the pinned commit when it is a git
-checkout). The default `--out` is `build/archipelia-apworld`, which git ignores and CMake reads.
+fetch; it checks that `HEAD` is the pinned commit), applies the world's `.apignore`, adds
+`archipelago.json`, and writes `<out>/oot_soh.apworld`, one `oot_soh-ap<version>.apworld` copy per
+build and the builds manifest `oot_soh.apworld.json`. One JSON line on stdout gives `file`, `sha256`,
+`size`, `commit`, the `manifest`, the `builds`, `files`, `manifestFile` and the `ignored` files.
+`--source` packs a folder you already have (it must be at the pinned commit when it is a git
+checkout). `--app-version` is the client version written to the builds manifest (default `dev`; the
+release workflow passes the tag without `archipelia-v`). The default `--out` is
+`build/archipelia-apworld`, which git ignores and CMake reads.
 
 The script has the same shape as the Archipelia client-kit's `buildApworld` (one `oot_soh/` folder, the
 manifest inside it, sorted entries, 1980-01-01 timestamps, mode 0644, no folder entries, LF line
 endings in text files), but it has no dependency, so the `archipelia-kit` CLI (a GitHub Packages
 install that needs a token) is not needed. One difference: entries are stored, not deflated, because
 Node's zlib output can change between Node builds, while the kit gets a stable deflate from fflate. The
-same commit gives the same bytes and the same sha256 anywhere. The script writes no `archipelia.json`
-release manifest: that file is for listing a world repository, and this repo ships a client.
-
+same commit gives the same bytes and the same sha256 anywhere.
 ### archipelago.json
 
 | Field | Value | Source |
@@ -96,12 +100,78 @@ replaced; the script stops when its `game`, `world_version` or `minimum_ap_versi
 lock (the lock and the source drifted apart). To change the pin, edit the lock (commit and version) and
 re-run `export-schema.py`.
 
+### .apignore
+
+The world may have an `.apignore` (gitignore syntax) listing files to leave out. The script applies it the
+way Archipelago 0.6.7's "Build APWorlds" component does (`worlds/LauncherComponents.py`,
+`Utils.read_apignore`), which uses `pathspec` 1.0.4 `GitIgnoreSpec`:
+
+- The patterns of Archipelago's `data/GLOBAL.apignore` come first, the world's `.apignore` after them:
+  `__MACOSX`, `.DS_Store`, `__pycache__`, `/archipelago.json`, `/.apignore`, `/.git`, `/.gitignore`. So the
+  `.apignore` file itself, `.gitignore` and `.git` are not packed, and neither is the upstream
+  `archipelago.json` (the script writes its own). A world pattern can bring one back with `!`.
+- Matching is gitignore matching on the path relative to the world folder: `#` comments, blank lines,
+  trailing spaces dropped (unless escaped with `\ `), `!` negation, a leading `/` anchors to the root, a
+  pattern without a slash matches at any depth, a trailing `/` matches folders only, `*`, `?`, `[...]` and
+  `**`.
+- The last pattern that matches the file itself wins. A pattern that only matches a folder above the file
+  counts only when nothing matches the file, so `scripts/` then `!scripts/needed.py` keeps `needed.py`
+  (as Archipelago does, unlike plain git).
+- A pattern that cannot be compiled stops the build, as it stops Archipelago's.
+
+The script is a port of that matcher, with no dependency. It also keeps leaving out `Thumbs.db`, `*.pyc` and
+`*.pyo` as before (they are never tracked, so this does not change a build). stderr lists the files left
+out, and `ignored` in the stdout line holds them.
+
+### Builds manifest oot_soh.apworld.json
+
+The release carries the builds manifest of the Archipelia client-kit (`buildApworldIndex`,
+`serializeApworldIndex`; the registry entry of a game with `"kind": "builds"` points at it by name). The
+script writes it with the same fields, key order, 2-space indent and trailing newline as the kit, and the
+naming rule the kit's `parseApworldIndex` checks:
+
+```json
+{
+  "game": "Ship of Harkinian",
+  "module": "oot_soh",
+  "worldVersion": "1.4.2",
+  "appVersion": "1.0.0",
+  "minimumAp": "0.6.7",
+  "builds": [
+    {
+      "archipelagoVersion": "0.6.7",
+      "file": "oot_soh-ap0.6.7.apworld",
+      "sha256": "<64 lowercase hex, the sha256 of the apworld>",
+      "size": 123456,
+      "bundle": "oot_soh-ap0.6.7.apworld.sigstore.json"
+    }
+  ]
+}
+```
+
+| Field | Value |
+| --- | --- |
+| `game`, `worldVersion` | lock `game`, `worldVersion` |
+| `module` | the last part of the lock `path` (`oot_soh`) |
+| `appVersion` | `--app-version` (the release tag without `archipelia-v`) |
+| `minimumAp` | lock `minimumApVersion`; `maximumAp` is left out, like in `archipelago.json` |
+| `builds` | one per lock `archipelagoVersions`, oldest first; `file` is `oot_soh-ap<version>.apworld`, `bundle` is `<file>.sigstore.json` |
+| `sha256`, `size` | of the apworld; every build has the same bytes, since the world does not change between Archipelago versions |
+
+Like the kit's `buildApworldSet`, the script writes each `file` and `oot_soh.apworld`, a copy of the newest
+build. The manifest only names the bundles, it holds no digest of them, so it is complete when the script
+finishes. It does not write `archipelia.json`, the other kit manifest (the listing manifest of a world
+repository); this repo ships a client, not a world listing.
+
 ### Release and attestation
 
-The `build-apworld` job of `.github/workflows/archipelia-release.yml` runs the script, attests
-`oot_soh.apworld` with `actions/attest-build-provenance@v3` (a bundle that covers only that file), and
-copies the bundle to `oot_soh.apworld.sigstore.json`. Both files go into the Windows and Linux
-packages under `archipelia/` and into the GitHub release as assets.
+The `build-apworld` job of `.github/workflows/archipelia-release.yml` runs the script (with the tag as
+`--app-version`), attests `oot_soh.apworld` with `actions/attest-build-provenance@v3` (a bundle that covers
+only that file), and copies the bundle to `oot_soh.apworld.sigstore.json` and to every bundle name the
+manifest lists. The copies share the apworld's sha256, so one attestation covers all of them. The
+GitHub release gets all of it as assets: the apworld, the `oot_soh-ap<version>.apworld` files, their
+bundles and `oot_soh.apworld.json`. The Windows and Linux packages carry `oot_soh.apworld`,
+`oot_soh.apworld.sigstore.json` and `oot_soh.apworld.json` under `archipelia/`.
 
 ### Local use
 
@@ -110,8 +180,8 @@ node tools/apworld/build-apworld.mjs          # writes build/archipelia-apworld/
 cmake ...                                     # configure (or re-run it) after the file exists
 ```
 
-`soh/soh/Network/Archipelia/Archipelia.cmake` installs `archipelia/oot_soh.apworld` and
-`archipelia/oot_soh.apworld.sigstore.json` and copies them next to the built game, each only if it
+`soh/soh/Network/Archipelia/Archipelia.cmake` installs `archipelia/oot_soh.apworld`,
+`archipelia/oot_soh.apworld.json` and `archipelia/oot_soh.apworld.sigstore.json` and copies them next to the built game, each only if it
 exists in `ARCHIPELIA_APWORLD_DIR` (default `build/archipelia-apworld`) when CMake configures. A missing
 file only prints a status line. A local build has no bundle, because only the release workflow can
 sign; a client without a bundle joins a lobby as unlisted.

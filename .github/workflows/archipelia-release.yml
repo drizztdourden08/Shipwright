@@ -57,9 +57,10 @@ jobs:
 
   build-apworld:
     # Builds oot_soh.apworld from the pinned community source (tools/apworld/apworld.lock.json), reproducibly, and
-    # attests it (GitHub artifact attestation, signed through Sigstore). The apworld and its bundle go into both game
-    # packages (archipelia/ next to the game, installed by Archipelia.cmake) and into the release. The lobby checks the
-    # bundle against the sha256 of the apworld, see tools/apworld/README.md.
+    # attests it (GitHub artifact attestation, signed through Sigstore). The apworld, its bundle and the builds
+    # manifest oot_soh.apworld.json go into both game packages (archipelia/ next to the game, installed by
+    # Archipelia.cmake); every file of the job goes into the release. The lobby checks the bundle against the sha256
+    # of the apworld, see tools/apworld/README.md.
     if: github.repository == 'drizztdourden08/archipelia-soh'
     runs-on: ubuntu-22.04
     permissions:
@@ -73,27 +74,39 @@ jobs:
       uses: actions/setup-node@v7
       with:
         node-version: 24
-    - name: Build oot_soh.apworld
-      run: node tools/apworld/build-apworld.mjs --out build/archipelia-apworld
+    - name: Build oot_soh.apworld and its builds manifest
+      run: |
+        # The client-kit builds manifest (oot_soh.apworld.json) lists one file per Archipelago version, named
+        # oot_soh-ap<version>.apworld, all with the bytes of oot_soh.apworld. appVersion is the tag without its prefix.
+        if [[ "$GITHUB_REF_NAME" == archipelia-v* ]]; then
+          app_version="${GITHUB_REF_NAME#archipelia-v}"
+        else
+          app_version="dev-${GITHUB_SHA::7}"
+        fi
+        node tools/apworld/build-apworld.mjs --out build/archipelia-apworld --app-version "$app_version"
     - name: Attest oot_soh.apworld
       id: attest
       uses: actions/attest-build-provenance@v3
       with:
         subject-path: build/archipelia-apworld/oot_soh.apworld
-    - name: Save the Sigstore bundle
+    - name: Save the Sigstore bundles
       env:
         BUNDLE: ${{ steps.attest.outputs.bundle-path }}
       run: |
-        cp "$BUNDLE" build/archipelia-apworld/oot_soh.apworld.sigstore.json
-        sha256sum build/archipelia-apworld/oot_soh.apworld
-        ls -l build/archipelia-apworld
+        # One attestation covers every copy (same sha256). Save it under oot_soh.apworld.sigstore.json and under the
+        # bundle name the manifest gives each build.
+        cd build/archipelia-apworld
+        cp "$BUNDLE" oot_soh.apworld.sigstore.json
+        node -e "for (const build of JSON.parse(require('fs').readFileSync('oot_soh.apworld.json', 'utf8')).builds) console.log(build.bundle)" |
+          while IFS= read -r bundle_name; do cp "$BUNDLE" "$bundle_name"; done
+        sha256sum oot_soh*.apworld
+        cat oot_soh.apworld.json
+        ls -l
     - name: Upload apworld
       uses: actions/upload-artifact@v7
       with:
         name: oot-soh-apworld
-        path: |
-          build/archipelia-apworld/oot_soh.apworld
-          build/archipelia-apworld/oot_soh.apworld.sigstore.json
+        path: build/archipelia-apworld/*
         retention-days: 3
 
   build-linux:
@@ -304,8 +317,7 @@ jobs:
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
-        gh release create "$GITHUB_REF_NAME" release/* \
-          apworld/oot_soh.apworld apworld/oot_soh.apworld.sigstore.json \
+        gh release create "$GITHUB_REF_NAME" release/* apworld/* \
           --repo "$GITHUB_REPOSITORY" \
           --title "$GITHUB_REF_NAME" \
           --generate-notes \

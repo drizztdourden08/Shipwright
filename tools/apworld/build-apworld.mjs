@@ -20,11 +20,30 @@
 //   compatible_version   7   (AP refuses a file whose compatible_version is above its own container version)
 // maximum_ap_version is left out on purpose: the lobby requires the lobby's AP version to be inside the range.
 //
+// .apignore: the world's own .apignore is applied the way Archipelago 0.6.7's "Build APWorlds" component does
+// (worlds/LauncherComponents.py): the patterns of data/GLOBAL.apignore (copied below) come first, the world's
+// .apignore after them, the matching is pathspec 1.0.4's GitIgnoreSpec (gitignore syntax; a "!" pattern can bring
+// back a file from an ignored folder; the last pattern that matches the file itself wins, a folder match only
+// counts when no pattern matches the file), and the files that match are left out. That removes the .apignore file
+// itself, /.gitignore and /.git too. Nothing about it depends on the machine, so the output stays reproducible.
+//
+// The builds manifest <module>.apworld.json is the "index" of the Archipelia client-kit (buildApworldIndex,
+// serializeApworldIndex, packages/client-kit/src/index-manifest): game, module, worldVersion, appVersion,
+// minimumAp, maximumAp (only when the world has one), and builds = one { archipelagoVersion, file, sha256, size,
+// bundle } per Archipelago version, oldest first, with the kit's naming rule: file <module>-ap<version>.apworld,
+// bundle <file>.sigstore.json. Like the kit's buildApworldSet, the script writes one apworld per build and
+// <module>.apworld, a copy of the newest. Every copy has the same bytes (the world and archipelago.json do not
+// differ between Archipelago versions), so one attestation of <module>.apworld covers them all. The manifest
+// names the bundles and holds no digest of them, so it is complete here; the workflow only has to save each bundle
+// under the name the manifest gives.
+//
 // Usage:
-//   node tools/apworld/build-apworld.mjs [--out <dir>] [--lock <file>] [--source <worlds/oot_soh folder>]
-// Defaults: --out <repo>/build/archipelia-apworld, --lock tools/apworld/apworld.lock.json next to this file.
-// Output: <out>/<module>.apworld. One JSON line goes to stdout: { file, module, sha256, size, commit, manifest }.
-// When GITHUB_OUTPUT is set, sha256, size and file are appended to it.
+//   node tools/apworld/build-apworld.mjs [--out <dir>] [--lock <file>] [--source <worlds/oot_soh folder>] [--app-version <text>]
+// Defaults: --out <repo>/build/archipelia-apworld, --lock tools/apworld/apworld.lock.json next to this file,
+// --app-version dev (the release workflow passes the tag without "archipelia-v").
+// Output: <out>/<module>.apworld, <out>/<module>-ap<version>.apworld for each build and <out>/<module>.apworld.json.
+// One JSON line goes to stdout: { file, module, sha256, size, commit, manifest, builds, files, manifestFile, ignored }.
+// When GITHUB_OUTPUT is set, sha256, size, file and manifestFile are appended to it.
 
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -39,6 +58,7 @@ const REPO_ROOT = resolve(HERE, '..', '..');
 // Archipelago 0.6.7 container_version (worlds/Files.py). A manifest of this version is what "Build APWorlds" writes.
 const CONTAINER_VERSION = 7;
 const MANIFEST_FILE = 'archipelago.json';
+const APIGNORE_FILE = '.apignore';
 const TEXT_EXTENSIONS = new Set(['.py', '.json', '.md', '.txt', '.yaml', '.yml', '.toml', '.cfg', '.ini', '.pyi']);
 const SKIPPED_NAMES = new Set(['__pycache__', '.git', '.DS_Store', 'Thumbs.db']);
 const SKIPPED_ENDINGS = ['.pyc', '.pyo'];
@@ -55,7 +75,7 @@ const fail = (message) => {
 };
 
 const parseArgs = (argv) => {
-  const options = { out: join(REPO_ROOT, 'build', 'archipelia-apworld'), lock: join(HERE, 'apworld.lock.json'), source: null };
+  const options = { out: join(REPO_ROOT, 'build', 'archipelia-apworld'), lock: join(HERE, 'apworld.lock.json'), source: null, appVersion: 'dev' };
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
     const value = argv[index + 1];
@@ -63,8 +83,12 @@ const parseArgs = (argv) => {
       if (value === undefined) fail(`${flag} needs a value.`);
       options[flag.slice(2)] = resolve(value);
       index += 1;
+    } else if (flag === '--app-version') {
+      if (value === undefined || value.trim() === '') fail('--app-version needs a non-empty value.');
+      options.appVersion = value.trim();
+      index += 1;
     } else {
-      fail(`Unknown argument "${flag}". Usage: build-apworld.mjs [--out <dir>] [--lock <file>] [--source <worlds/oot_soh folder>]`);
+      fail(`Unknown argument "${flag}". Usage: build-apworld.mjs [--out <dir>] [--lock <file>] [--source <worlds/oot_soh folder>] [--app-version <text>]`);
     }
   }
   return options;
@@ -80,7 +104,26 @@ const readLock = (lockPath) => {
   if (!AP_VERSION.test(lock.minimumApVersion)) fail(`${lockPath}: "minimumApVersion" must look like 0.6.7.`);
   const module = basename(lock.path);
   if (!MODULE_NAME.test(module)) fail(`${lockPath}: the last part of "path" (${module}) must be a Python package name.`);
-  return { ...lock, module };
+  // The Archipelago versions to list as builds. Default: the minimum, the one version the world was written against.
+  const versions = lock.archipelagoVersions ?? [lock.minimumApVersion];
+  if (!Array.isArray(versions) || versions.length === 0 || !versions.every((version) => typeof version === 'string' && AP_VERSION.test(version))) {
+    fail(`${lockPath}: "archipelagoVersions" must be a non-empty list of versions like 0.6.7.`);
+  }
+  if (new Set(versions).size !== versions.length) fail(`${lockPath}: "archipelagoVersions" names a version twice.`);
+  const archipelagoVersions = [...versions].sort(compareApVersions);
+  if (compareApVersions(archipelagoVersions[0], lock.minimumApVersion) < 0) {
+    fail(`${lockPath}: "archipelagoVersions" lists ${archipelagoVersions[0]}, below the world's minimumApVersion ${lock.minimumApVersion}.`);
+  }
+  return { ...lock, module, archipelagoVersions };
+};
+
+const compareApVersions = (a, b) => {
+  const left = a.split('.').map(Number);
+  const right = b.split('.').map(Number);
+  for (let index = 0; index < 3; index += 1) {
+    if (left[index] !== right[index]) return left[index] < right[index] ? -1 : 1;
+  }
+  return 0;
 };
 
 const git = (cwd, ...args) =>
@@ -143,6 +186,140 @@ const checkSourceCommit = (source, lock) => {
 const skipped = (path) => {
   const parts = path.split('/');
   return parts.some((part) => SKIPPED_NAMES.has(part)) || SKIPPED_ENDINGS.some((ending) => path.endsWith(ending));
+};
+
+// ---- .apignore: a port of pathspec 1.0.4's GitIgnoreSpec, as Archipelago 0.6.7 uses it ----
+
+// Archipelago 0.6.7 data/GLOBAL.apignore, patterns only. Applied before the world's own .apignore.
+const GLOBAL_APIGNORE = ['__MACOSX', '.DS_Store', '__pycache__', '/archipelago.json', '/.apignore', '/.git', '/.gitignore'];
+
+const DIR_MARK = '(?<ps_d>/)';
+const regexEscape = (char) => char.replace(/[\\^$.*+?()[\]{}|-]/g, '\\$&');
+
+// One path segment glob to a regular expression (pathspec _GitIgnoreBasePattern._translate_segment_glob).
+const translateSegmentGlob = (pattern) => {
+  let escaped = false;
+  let regex = '';
+  let index = 0;
+  const end = pattern.length;
+  while (index < end) {
+    const char = pattern[index];
+    index += 1;
+    if (escaped) {
+      escaped = false;
+      regex += regexEscape(char);
+    } else if (char === '\\') {
+      escaped = true;
+    } else if (char === '*') {
+      regex += '[^/]*';
+    } else if (char === '?') {
+      regex += '[^/]';
+    } else if (char === '[') {
+      let close = index;
+      if (close < end && (pattern[close] === '!' || pattern[close] === '^')) close += 1;
+      if (close < end && pattern[close] === ']') close += 1;
+      while (close < end && pattern[close] !== ']') close += 1;
+      if (close < end) {
+        close += 1;
+        let expression = '[';
+        if (pattern[index] === '!' || pattern[index] === '^') {
+          expression += '^';
+          index += 1;
+        }
+        let body = pattern.slice(index, close).replaceAll('\\', '\\\\');
+        // A "]" first in a Python bracket expression is a literal; in JavaScript it would close an empty set.
+        if (body.startsWith(']')) body = `\\${body}`;
+        regex += expression + body;
+        index = close;
+      } else {
+        regex += '\\[';
+      }
+    } else {
+      regex += regexEscape(char);
+    }
+  }
+  if (escaped) throw new Error('Escape character found with no next character to escape');
+  return regex;
+};
+
+// pathspec GitIgnoreSpecPattern.__normalize_segments: returns [segments, regex override].
+const normalizeSegments = (isDirPattern, segments) => {
+  if (segments[0] === '') {
+    segments.shift();
+  } else if (segments.length === 1 || (segments.length === 2 && segments[1] === '')) {
+    if (segments[0] !== '**') segments.unshift('**');
+  }
+  if (segments.length === 0) throw new Error('Pattern normalized to nothing');
+  if (segments[segments.length - 1] === '') segments[segments.length - 1] = '**';
+  for (let index = segments.length - 1; index > 0; index -= 1) {
+    if (segments[index - 1] === '**' && segments[index] === '**') segments.splice(index, 1);
+  }
+  if (segments.length === 1 && segments[0] === '**') return [null, isDirPattern ? DIR_MARK : '.'];
+  if (segments.length === 2 && segments[0] === '**' && segments[1] === '*') return [null, '.'];
+  if (segments.length === 3 && segments[0] === '**' && segments[1] === '*' && segments[2] === '**') return [null, isDirPattern ? DIR_MARK : '/'];
+  return [segments, null];
+};
+
+// pathspec GitIgnoreSpecPattern.__translate_segments.
+const translateSegments = (isDirPattern, segments) => {
+  let regex = '';
+  let needSlash = false;
+  const last = segments.length - 1;
+  segments.forEach((segment, index) => {
+    if (segment === '**') {
+      if (index === 0) regex += '^(?:.+/)?';
+      else if (index < last) {
+        regex += '(?:/.+)?';
+        needSlash = true;
+      } else regex += isDirPattern ? DIR_MARK : '/';
+      return;
+    }
+    if (index === 0) regex += '^';
+    if (needSlash) regex += '/';
+    regex += segment === '*' ? '[^/]+' : translateSegmentGlob(segment);
+    if (index === last) regex += `(?:${DIR_MARK}|$)`;
+    needSlash = true;
+  });
+  return regex;
+};
+
+// One .apignore line: { include: true (ignore matching files) | false ("!" pattern) | null (blank, comment), regex }.
+const compilePattern = (line) => {
+  let pattern = line.endsWith('\\ ') ? line : line.replace(/\s+$/u, '');
+  if (pattern === '' || pattern.startsWith('#') || pattern === '/') return { include: null, regex: null };
+  let include = true;
+  if (pattern.startsWith('!')) {
+    include = false;
+    pattern = pattern.slice(1);
+  }
+  const segments = pattern.split('/');
+  const isDirPattern = segments[segments.length - 1] === '';
+  try {
+    const [normalized, override] = normalizeSegments(isDirPattern, segments);
+    return { include, regex: new RegExp(override ?? translateSegments(isDirPattern, normalized)) };
+  } catch (error) {
+    return fail(`Invalid .apignore pattern ${JSON.stringify(line)}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+};
+
+const compileApignore = (lines) => lines.map(compilePattern).filter((pattern) => pattern.include !== null);
+
+// pathspec SimpleGiBackend.match_file, patterns checked last to first: the last pattern that matches the file path
+// itself (priority 2) wins; failing that, the last pattern that only matched a folder above it (priority 1).
+const isIgnored = (patterns, path) => {
+  let ignored = false;
+  let priority = 0;
+  for (let index = patterns.length - 1; index >= 0; index -= 1) {
+    const match = patterns[index].regex.exec(path);
+    if (match === null) continue;
+    const found = match.groups?.ps_d ? 1 : 2;
+    if (found > priority) {
+      ignored = patterns[index].include;
+      priority = found;
+    }
+    if (found === 2) break;
+  }
+  return ignored;
 };
 
 const checkEntryPath = (path) => {
@@ -274,8 +451,15 @@ const main = () => {
     }
     if (!existsSync(join(world.dir, '__init__.py'))) fail(`${world.dir} has no __init__.py, so it is not the ${lock.module} package.`);
 
+    // Archipelago's global patterns, then the world's own .apignore (read as text, one pattern per line).
+    const localLines = world.files.includes(APIGNORE_FILE)
+      ? readFileSync(join(world.dir, APIGNORE_FILE), 'utf8').split(/\r\n|\r|\n/)
+      : [];
+    const ignores = compileApignore([...GLOBAL_APIGNORE, ...localLines]);
+
     let upstream = null;
     const entries = [];
+    const ignored = [];
     for (const relative of world.files) {
       if (skipped(relative)) continue;
       const bytes = readFileSync(join(world.dir, ...relative.split('/')));
@@ -283,11 +467,14 @@ const main = () => {
         upstream = JSON.parse(bytes.toString('utf8'));
         continue; // replaced by the manifest written below
       }
+      if (isIgnored(ignores, relative)) {
+        ignored.push(relative);
+        continue;
+      }
       entries.push({ path: `${lock.module}/${relative}`, bytes: normalizeLineEndings(relative, bytes) });
     }
-    if (world.files.includes('.apignore')) {
-      process.stderr.write('build-apworld: the world has an .apignore; it is not applied here and the file is packed as is.\n');
-    }
+    ignored.sort(compareByCodeUnit);
+    process.stderr.write(`build-apworld: ${APIGNORE_FILE} ${localLines.length > 0 ? 'applied' : 'not present'}; ${ignored.length} file(s) left out${ignored.length > 0 ? `: ${ignored.join(', ')}` : ''}\n`);
 
     // The manifest's game must be the game the world registers, or Archipelago would load it under another name.
     const quoted = [`"${lock.game}"`, `'${lock.game}'`];
@@ -299,14 +486,44 @@ const main = () => {
 
     const bytes = zipStored(entries);
     const sha256 = createHash('sha256').update(bytes).digest('hex');
-    const file = `${lock.module}.apworld`;
-    mkdirSync(options.out, { recursive: true });
-    writeFileSync(join(options.out, file), bytes);
+    const size = bytes.length;
+    const latest = `${lock.module}.apworld`;
+    const manifestName = `${latest}.json`;
 
-    const result = { file: join(options.out, file), module: lock.module, sha256, size: bytes.length, commit: lock.commit, manifest };
+    // The client-kit's apworld index (buildApworldIndex), oldest build first. The key order is the kit's.
+    const builds = lock.archipelagoVersions.map((archipelagoVersion) => {
+      const file = `${lock.module}-ap${archipelagoVersion}.apworld`;
+      return { archipelagoVersion, file, sha256, size, bundle: `${file}.sigstore.json` };
+    });
+    const buildsManifest = {
+      game: lock.game,
+      module: lock.module,
+      worldVersion: lock.worldVersion,
+      appVersion: options.appVersion,
+      minimumAp: lock.minimumApVersion,
+      builds,
+    };
+
+    mkdirSync(options.out, { recursive: true });
+    const files = [latest, ...builds.map((build) => build.file)];
+    for (const name of files) writeFileSync(join(options.out, name), bytes);
+    writeFileSync(join(options.out, manifestName), `${JSON.stringify(buildsManifest, null, 2)}\n`, 'utf8');
+
+    const result = {
+      file: join(options.out, latest),
+      module: lock.module,
+      sha256,
+      size,
+      commit: lock.commit,
+      manifest,
+      builds,
+      files: [...files, manifestName].map((name) => join(options.out, name)),
+      manifestFile: join(options.out, manifestName),
+      ignored,
+    };
     process.stdout.write(`${JSON.stringify(result)}\n`);
     if (process.env.GITHUB_OUTPUT) {
-      appendFileSync(process.env.GITHUB_OUTPUT, `sha256=${sha256}\nsize=${bytes.length}\nfile=${result.file}\n`);
+      appendFileSync(process.env.GITHUB_OUTPUT, `sha256=${sha256}\nsize=${size}\nfile=${result.file}\nmanifestFile=${result.manifestFile}\n`);
     }
   } finally {
     rmSync(scratch, { recursive: true, force: true });
