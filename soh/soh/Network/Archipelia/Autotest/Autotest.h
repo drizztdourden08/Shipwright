@@ -10,6 +10,7 @@
 //   AutotestConfig.cpp      config file parsing, file helpers
 //   AutotestFileSelect.cpp  new Randomizer file in saveSlot from the built seed, then load it (File Select path)
 //   AutotestResult.cpp      received-item tap on the AP bridge, watch items, result JSON
+//   AutotestActions.cpp     commands that exercise the bridge: check, die, goal; DeathLink tap and death bookkeeping
 //
 // Everything runs on the game thread (OnGameFrameUpdate / OnFileChooseMain), like ApClient and LobbyMode.
 
@@ -40,6 +41,7 @@ struct Config {
     std::filesystem::path commandPath;
     int timeoutSeconds = 600;
     std::vector<std::string> watchItems;
+    bool deathLink = false;          // switch the DeathLink option (tag) on before the connection is made
 };
 
 // ---- AutotestConfig.cpp
@@ -64,6 +66,17 @@ const std::string& FileError(); // why building the seed or creating the file fa
 void InstallReceivedTap();
 // The result document of the contract, without "stage", "error" and "time" (Autotest.cpp adds those).
 Json BuildResult(const Config& config);
+
+// ---- AutotestActions.cpp
+// Commands from the harness that make the bridge do what a player would. `name` is the command ("check", "die",
+// "goal"); returns false for any other name. The work is queued and done by TickActions when the game can take it.
+bool HandleAction(const std::string& name);
+// Every frame (Autotest.cpp OnFrame): puts the DeathLink tap in front of ApGameBridge's callback, runs the queued
+// actions, and watches the death state to tell a death we caused from one that came in over DeathLink.
+void TickActions();
+// Result fields of the actions (checkCollected, deathKilled, deathReceived, deathApplied, deathSource, dying,
+// goalTriggered, actionError), merged into the result by BuildResult.
+Json ActionsResult();
 
 } // namespace Archipelia::Autotest
 

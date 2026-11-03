@@ -1,6 +1,6 @@
 // SoH on a hidden desktop plus the file contract of docs/archipelia/AUTOTEST.md (config, result.json, command.json).
 import { spawn } from 'node:child_process';
-import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { elapsed, isAlive, killTree, log, onCleanup, sleep, track, untrack } from './proc.mjs';
@@ -120,6 +120,16 @@ export class ResultWatcher {
 export const sendCommand = (commandPath, command) => {
   writeAtomic(commandPath, JSON.stringify(command));
   log(`command written: ${JSON.stringify(command)}`);
+};
+
+// Writes a command and waits until SoH has taken it (it deletes the file after acting, polled once per second).
+export const sendCommandAndWait = async (commandPath, command, limitSeconds = 20) => {
+  sendCommand(commandPath, command);
+  const end = Date.now() + limitSeconds * 1000;
+  while (existsSync(commandPath)) {
+    if (Date.now() > end) throw new Error(`SoH did not take the command ${JSON.stringify(command)} in ${limitSeconds} s`);
+    await sleep(250);
+  }
 };
 
 export const removeIfPresent = (file) => rmSync(file, { force: true });

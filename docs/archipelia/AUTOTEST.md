@@ -21,7 +21,8 @@ room) and receives an item in game, tested unattended. Two pieces make that poss
   "resultPath": "C:/.../result.json",
   "commandPath": "C:/.../command.json",
   "timeoutSeconds": 600,
-  "watchItems": ["Progressive Hookshot"]  // AP item names whose in-game effect the result reports
+  "watchItems": ["Progressive Hookshot"], // AP item names whose in-game effect the result reports
+  "deathLink": true                       // optional, default false: switch the DeathLink option (tag) on before connecting
 }
 ```
 
@@ -38,6 +39,15 @@ room) and receives an item in game, tested unattended. Two pieces make that poss
   "received": [ { "index": 0, "item": "Progressive Hookshot", "from": "Server", "given": true } ],
   "watch": { "Progressive Hookshot": { "has": true, "detail": "INV_CONTENT(ITEM_HOOKSHOT)=ITEM_HOOKSHOT" } },
   "checksSent": 0,
+  "checksSentNames": [],                 // the same locations by name (sorted): sent by us, or already checked on the server
+  "checkCollected": null,                // name of the check the "check" command collected
+  "deathKilled": false,                  // a death started that the "die" command caused
+  "deathReceived": false,                // a DeathLink came in from another client (the bridge callback ran)
+  "deathApplied": false,                 // ...and Link's game over started because of it
+  "deathSource": "",                     // data.source of the received DeathLink
+  "dying": false,                        // the game over state is not inactive right now
+  "goalTriggered": false,                // the "goal" command called the bridge's goal function
+  "actionError": null,                   // why check / die / goal could not be done (the harness fails at once)
   "error": null,
   "time": "2026-11-03T05:00:00Z"
 }
@@ -47,6 +57,28 @@ room) and receives an item in game, tested unattended. Two pieces make that poss
 
 `{"cmd": "quit"}` saves nothing and exits cleanly; `{"cmd": "say", "text": "..."}` sends chat through the AP client.
 
+The action commands are queued and done on the first frame the game can take them (in game, slot connected). They exist
+only in autotest mode (`Autotest/AutotestActions.cpp`); the bridge code itself has no test hooks.
+
+- `{"cmd": "check"}` collects one real local check through the same call a pickup ends in:
+  `ItemLocation::SetCheckStatus(RCSHOW_COLLECTED)` fires `OnRandoSetCheckStatus`, which the bridge turns into
+  `ApClient::SendLocationChecks`. It is the last step of `RandomizerOnItemReceiveHandler` (a chest pickup); setting the
+  chest flag instead would also run the get-item queue and animation, which need Link in the scene and free to act. The
+  check is the first of Mido Top Left / Top Right / Bottom Left / Bottom Right Chest and Kokiri Sword Chest that the
+  server knows as a location of this slot and that is still open. All are reachable at game start: Mido's house is never
+  locked and the sword chest is in the forest itself (a preset can remove one, hence the list). The result then shows
+  `checkCollected` and, once sent, the name in `checksSentNames`.
+- `{"cmd": "die"}` sets health to 0 once Link is free (not paused, not already dying), as the bridge does for a received
+  DeathLink. The game runs its normal death; the bridge sees the game over state and sends the DeathLink itself. The
+  result shows `deathKilled`.
+- `{"cmd": "goal"}` calls `ApGameBridge::Impl::ReachGoal()`, the function the Ganon defeat and the credits scene call. It
+  sends ClientStatus GOAL once per connect. The result shows `goalTriggered`.
+
+An incoming DeathLink needs no command: with `deathLink: true` the bridge applies it. The autotest wraps
+`ApBridgeCallbacks::onDeathLink` to set `deathReceived`, and credits the next game over to `deathApplied` (or to
+`deathKilled` when it was our own kill). Echo guard: `ApClient` shares one 10 s window between sent and received
+deaths, and ignores a Bounce whose `data.source` is its own slot name, so a death that came in is not sent back.
+
 ## Flow inside SoH (autotest)
 
 1. Boot straight past the title (existing boot-sequence CVars), audio muted, window small.
@@ -54,11 +86,35 @@ room) and receives an item in game, tested unattended. Two pieces make that poss
 3. On seed ready: create a Randomizer file in `saveSlot` from the built seed and load it into gameplay (the same path
    File Select uses), so ApSave binds it and the bridge runs.
 4. Report every received item, whether it was given, and the `watchItems` state from the save context.
+5. Do the action commands (`check`, `die`, `goal`) on request and report their effect (see Commands).
 
 ## Harness flow
 
 Lobby mode: start Archipelia's headless server (loopback, own user-data folder), create a lobby (engine 0.6.7, admission
-open, allowUnlisted, game Ship of Harkinian) over the admin API, launch SoH, wait for `lobby-ready`, start the session,
-wait for `in-game`, send `room.command {line: "/send SoH1 Progressive Hookshot"}`, wait for the watch item to be
-`has: true`, send `quit`, stop everything, print PASS/FAIL with the result JSON. Server mode: same, but host a plain
-Archipelago 0.6.7 room from a pre-generated seed and send the item through the room console.
+open, allowUnlisted, games Ship of Harkinian and the second game) over the admin API, join the second game, launch SoH,
+wait for `lobby-ready`, start the session, wait for `in-game`, send `room.command {line: "/send SoH1 Progressive Hookshot"}`,
+wait for the watch item to be `has: true`, run the extra steps below, send `quit`, stop everything, print PASS/FAIL with
+the result JSON. Server mode: same, but host a plain Archipelago 0.6.7 room from a pre-generated seed (no second game) and
+send the item through the room console.
+
+**Second game** (`--second-game`, the default in lobby mode; `--no-second-game` turns it off): before SoH starts, a second
+player joins the lobby with Archipelia's own fake lobby client (`createFakeClient` from `packages/lobby-protocol`, imported
+from its built `dist/testing.js`). The script is written in `second-game.mjs`: hello (no worlds), upload of a minimal YAML,
+ready. The game is ChecksFinder, which ships in the 0.6.7 engine bundle (`official/checksfinder.apworld`), so no apworld is
+uploaded and the slot has nothing to consent to. Clique, the usual smallest world, is not in the 0.6.7 bundle. The harness
+waits until the host's lobby view shows the slot `ok`, so the generated room holds Ship of Harkinian and ChecksFinder.
+
+**Extra steps** (`--no-extras` skips them; `deathLink: true` goes into the config). A tracker client (`tracker.mjs`) joins
+the room on the SoH slot with tags `Tracker` and `DeathLink` and `items_handling 0`. It is plain WebSocket JSON per the
+Archipelago network protocol, so it needs no admin API or console parsing and works the same in lobby and server mode
+(several clients may share a slot, and it changes nothing). It reads `checked_locations` (`Connected`, `RoomUpdate`), every
+`Bounced`, and the data storage key `_read_client_status_<team>_<slot>`.
+
+1. **Check out**: command `check`; pass when `checkCollected` is set, the name is in `checksSentNames`, and the tracker
+   sees that location checked on the server (and it was not checked before).
+2. **DeathLink out**: command `die`; pass when `deathKilled` is true and the tracker receives a `DeathLink` Bounce whose
+   `data.source` is the slot; then it waits for `dying: false` (Link respawned).
+3. **DeathLink in**: the tracker sends a `DeathLink` Bounce (source `e2e-harness`); pass when `deathReceived` and
+   `deathApplied` are true. Echo guard: no `DeathLink` Bounce with the slot as source may follow within 4 s.
+4. **Goal**: command `goal`; pass when `goalTriggered` is true and the tracker reads ClientStatus 30 (goal) from the data
+   storage key (or a `PrintJSON` of type `Goal` for the slot).
