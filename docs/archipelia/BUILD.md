@@ -19,3 +19,18 @@ Outputs:
 
 Running needs `oot.o2r` extracted from the player's own ROM (or the ROM itself on first launch). Never commit ROMs or
 ROM-derived archives.
+
+## Test drivers (standalone, not part of the game build)
+
+`tests/lobby` (lobby fixture driver) and `tests/yaml-golden` (YAML golden check) reuse the game build's vcpkg tree:
+
+```
+cmake -S tests/lobby -B build/tests-lobby -G "Visual Studio 17 2022" -A x64 ^
+  -DCMAKE_TOOLCHAIN_FILE=build/x64/vcpkg/scripts/buildsystems/vcpkg.cmake ^
+  -DVCPKG_TARGET_TRIPLET=x64-windows-static -DVCPKG_MANIFEST_MODE=OFF ^
+  -DVCPKG_INSTALLED_DIR=build/x64/vcpkg/installed ^
+  -DCMAKE_PREFIX_PATH=build/x64/vcpkg/installed/x64-windows-static
+cmake --build build/tests-lobby --config Release
+```
+
+The unattended end-to-end test (hidden desktop, no window on screen) is `tools/archipelia-test/e2e.mjs`; see its README.
