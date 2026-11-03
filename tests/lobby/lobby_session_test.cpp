@@ -304,10 +304,12 @@ std::string Player::Play() {
 }
 
 // What the session must end in, for the transcripts whose end is unambiguous. approval-join and internal-error end
-// with the player leaving (Idle); approval-join has been in Started just before (lobby.started).
+// with the player leaving (Idle); approval-join has been in Started just before (lobby.started). Ready needs every
+// own slot `ok`: open-join ends with the slot still `uploading` (ready is sent, the host has not checked it) and
+// resume-pending with it `checking`, so both end Pending.
 const std::map<std::string, LobbyPhase> kFinalPhase = {
-    { "approval-join", LobbyPhase::Idle },        { "open-join", LobbyPhase::Ready },
-    { "resume-pending", LobbyPhase::Ready },      { "resume-after-start", LobbyPhase::Started },
+    { "approval-join", LobbyPhase::Idle },        { "open-join", LobbyPhase::Pending },
+    { "resume-pending", LobbyPhase::Pending },    { "resume-after-start", LobbyPhase::Started },
     { "start-failure", LobbyPhase::Started },     { "lobby-info", LobbyPhase::Hello },
     { "refused", LobbyPhase::Failed },            { "resume-refused", LobbyPhase::Failed },
     { "resume-invalid", LobbyPhase::Failed },     { "version-mismatch", LobbyPhase::Failed },
@@ -325,9 +327,9 @@ const std::vector<LobbyPhase> kApprovalJoinPhases = {
     LobbyPhase::Uploading, // upload.done world: begin the yaml
     LobbyPhase::Uploading, // upload.ready
     LobbyPhase::Pending,   // upload.done yaml: nothing left, the host has not approved
-    LobbyPhase::Ready,     // admission approved: ready is sent
-    LobbyPhase::Ready,     // lobby.state checking
-    LobbyPhase::Ready,     // lobby.state ok
+    LobbyPhase::Pending,   // admission approved: ready is sent, the slot is still uploading
+    LobbyPhase::Pending,   // lobby.state checking
+    LobbyPhase::Ready,     // lobby.state ok: every own slot is ok
 };
 
 int Check(bool ok, const char* what) {

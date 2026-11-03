@@ -23,8 +23,8 @@ enum class LobbyPhase {
     Info,      // lobby.info sent, waiting for the reply
     Hello,     // hello sent, waiting for welcome
     Uploading, // welcomed, files (world first, then YAML) still to send
-    Pending,   // files sent, the host has not approved yet
-    Ready,     // approved and files sent (ready sent when the lobby is open): waiting for the host to start
+    Pending,   // files sent, the host has not approved yet, or an own slot is not `ok` yet (checking, waiting for consent)
+    Ready,     // approved, files sent and every own slot `ok` (ready sent when the lobby is open): waiting for the host to start
     Started,   // lobby.started received: the room is known
     Failed,    // fatal error, refusal, removal, lobby ended or connection lost: see LobbyState::failure
 };
@@ -66,6 +66,10 @@ struct OwnSlot {
     SlotStatus status = SlotStatus::Uploading;
     std::string reason;
 };
+
+// Why the own slots are not all `ok` yet, for the player ("waiting for the host to allow this world", "the host is
+// checking the world"); empty when they are all ok, or while they are only uploading.
+std::string SlotWaitNote(const std::vector<OwnSlot>& slots);
 
 struct LobbyState {
     std::shared_ptr<const HelloData> plan;
@@ -168,6 +172,7 @@ struct LobbyView {
     int uploadsTotal = 0;
     int uploadsFinished = 0;
     std::vector<OwnSlot> slots;
+    std::string slotWait; // SlotWaitNote(slots) once approved: why the Pending phase goes on
     int othersApproved = -1;
     int othersPending = -1;
     std::string progressStep;

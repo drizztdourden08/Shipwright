@@ -10,10 +10,13 @@
 //   OnConnected   Idle/any -> Info (fresh join with preflight) or Hello (resume, or no preflight)
 //   lobby.info.reply   Info -> Hello (engine.ap equals ours) or Failed version-mismatch
 //   welcome       Hello -> Uploading (files in `need`) | Pending (nothing to send, not approved) | Ready (approved)
+//                 Ready needs every own slot `ok` (lobby.state members.slots): while one is `waiting-consent` or
+//                 `checking` (or still `uploading`, or `refused`) the phase stays Pending.
 //   lobby.state   first one after welcome starts the uploads; Uploading -> Pending/Ready when the last file is done;
+//                 Pending <-> Ready as the own slots change (checking -> ok makes it Ready);
 //                 sends `ready` once (approved, uploads done, lobby open, own entry not ready); phase closed -> Failed
 //   upload.ready  stream the chunks (effect); upload.done ok -> next file; not ok -> Failed upload-failed
-//   admission     approved: Pending -> Ready (if uploads done); refused or removed -> Failed
+//   admission     approved: Pending -> Ready (if uploads done and every own slot ok); refused or removed -> Failed
 //   error         fatal -> Failed; non-fatal -> kept as the last problem (upload errors on the file in flight: one
 //                 retry for a hash mismatch, else Failed upload-failed)
 //   lobby.started any -> Started (effect RoomReady);   room.status with a new address -> RoomReady again
@@ -77,7 +80,7 @@ void Fail(Step& s, Problem problem, bool forget, bool leave) {
     Order(s, Effect::Kind::Close);
 }
 
-// Phase follows from the facts: what is left to upload, then the admission.
+// Phase follows from the facts: what is left to upload, then the admission, then the own slots.
 void Settle(LobbyState& st) {
     if (IsTerminal(st.phase) || st.phase == LobbyPhase::Idle || !st.welcomed) {
         return;
@@ -85,6 +88,10 @@ void Settle(LobbyState& st) {
     if (!st.uploadsDone) {
         st.phase = LobbyPhase::Uploading;
     } else if (st.admission != Admission::Approved) {
+        st.phase = LobbyPhase::Pending;
+    } else if (st.slots.empty() || !std::all_of(st.slots.begin(), st.slots.end(),
+                                                [](const OwnSlot& slot) { return slot.status == SlotStatus::Ok; })) {
+        // approved, but no lobby.state yet or the host has not accepted every slot (SlotWaitNote says why)
         st.phase = LobbyPhase::Pending;
     } else {
         st.phase = LobbyPhase::Ready;
@@ -140,6 +147,28 @@ const char* ToString(LobbyPhase value) {
             return "Failed";
     }
     return "Idle";
+}
+
+std::string SlotWaitNote(const std::vector<OwnSlot>& slots) {
+    std::string note;
+    for (const OwnSlot& slot : slots) {
+        switch (slot.status) {
+            case SlotStatus::WaitingConsent:
+                return "waiting for the host to allow this world";
+            case SlotStatus::Checking:
+                note = "the host is checking the world";
+                break;
+            case SlotStatus::Refused:
+                if (note.empty()) {
+                    note = slot.reason.empty() ? "the host refused this slot" : "the host refused this slot: " + slot.reason;
+                }
+                break;
+            case SlotStatus::Uploading:
+            case SlotStatus::Ok:
+                break;
+        }
+    }
+    return note;
 }
 
 LobbyState NewSession(std::shared_ptr<const HelloData> plan, bool preflight) {
@@ -308,6 +337,7 @@ LobbyView ViewOf(const LobbyState& st) {
     v.uploadsTotal = st.uploadsTotal;
     v.uploadsFinished = st.uploadsFinished;
     v.slots = st.slots;
+    v.slotWait = st.admission == Admission::Approved ? SlotWaitNote(st.slots) : std::string();
     v.othersApproved = st.othersApproved;
     v.othersPending = st.othersPending;
     v.progressStep = st.progressStep;

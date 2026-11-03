@@ -147,6 +147,12 @@ export const createLobby = async (admin, { engine, roomPort, name = 'Autotest' }
   return { id: lobby.id, code: lobby.code };
 };
 
+// The lobby as the host sees it: { phase, members: [{ id, admission, trust, ready, slots: [{ state, ... }] }], worlds: [{ sha256, trust, consent, ... }] }.
+export const getLobby = (admin, lobbyId) => admin.call('lobby.get', { lobbyId });
+
+// Unlisted worlds (trust.level 'unlisted') only count as ready once the host consents to their sha256.
+export const consentWorld = (admin, lobbyId, sha256) => admin.call('world.consent', { lobbyId, sha256, allowed: true });
+
 // Starts the session: generate the multiworld from the uploaded YAMLs and host the room.
 export const startSession = (admin, lobbyId) => admin.call('lobby.start', { lobbyId });
 

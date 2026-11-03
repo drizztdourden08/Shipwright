@@ -8,7 +8,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { launchHidden, readJson, ResultWatcher, sendCommand, writeConfig } from './game.mjs';
-import { createLobby, sendRoomCommand, startLobbyServer, startSession, stopLobbyServer } from './lobby-host.mjs';
+import { consentWorld, createLobby, getLobby, sendRoomCommand, startLobbyServer, startSession, stopLobbyServer } from './lobby-host.mjs';
 import { log, onCleanup, portIsFree, runCleanups, setLogFile, sleep } from './proc.mjs';
 import { prepareRunFolder } from './run-folder.mjs';
 import { roomCommand, startRoom, stopRoom } from './room-host.mjs';
@@ -171,6 +171,14 @@ const main = async () => {
   if (mode === 'lobby') {
     await phase('join lobby', () => watcher.waitFor('stage lobby-ready', (r) => r.stage === 'lobby-ready'));
     await phase('start session', async () => {
+      // an unlisted world only makes its slot ready once the host has consented to it
+      const view = await getLobby(lobbyHost.admin, lobbyInfo.id);
+      for (const world of view?.worlds ?? []) {
+        if (world.trust?.level === 'unlisted' && !world.consent) {
+          await consentWorld(lobbyHost.admin, lobbyInfo.id, world.sha256);
+          log(`host consented to the unlisted world ${world.sha256}`);
+        }
+      }
       // the host may need a moment until the uploaded slot counts as ready
       for (let attempt = 0; ; attempt += 1) {
         try {

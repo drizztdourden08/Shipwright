@@ -23,6 +23,7 @@ struct ProgressLog {
     Lobby::LobbyPhase phase = Lobby::LobbyPhase::Idle;
     int finished = -1;
     std::string problem;
+    std::string wait; // what the Pending phase waits for, as last shown
     bool failed = false;
 
     void Clear() {
@@ -31,6 +32,7 @@ struct ProgressLog {
         phase = Lobby::LobbyPhase::Idle;
         finished = -1;
         problem.clear();
+        wait.clear();
         failed = false;
     }
 
@@ -61,6 +63,10 @@ struct ProgressLog {
             problem = view.problem->message;
             Add(LogMark::Fail, "Note: " + problem);
         }
+        if (view.phase == Lobby::LobbyPhase::Pending && view.phase == phase && PendingText(view) != wait) {
+            wait = PendingText(view); // approved, and now the host checks the world or has to allow it
+            SetLast(wait);
+        }
         if (view.phase == phase) {
             return;
         }
@@ -83,11 +89,13 @@ struct ProgressLog {
                 SetLastUploading(view);
                 break;
             case Lobby::LobbyPhase::Pending:
-                Done("Uploaded the world and the YAML");
-                Add(LogMark::Wait, "Waiting for host approval");
+                Done(view.admission == Lobby::Admission::Approved ? "Approved by the host" : "Uploaded the world and the YAML");
+                wait = PendingText(view);
+                Add(LogMark::Wait, wait);
                 break;
             case Lobby::LobbyPhase::Ready:
-                Done("Approved by the host");
+                Done("Approved by the host, world accepted");
+                wait.clear();
                 Add(LogMark::Wait, "Ready, waiting for the host to start the room");
                 break;
             case Lobby::LobbyPhase::Started:
@@ -103,6 +111,17 @@ struct ProgressLog {
     }
 
   private:
+    // The line of the Pending phase: the approval first, then (once approved) what the host does with the slot.
+    static std::string PendingText(const Lobby::LobbyView& view) {
+        if (view.admission != Lobby::Admission::Approved) {
+            return "Waiting for host approval";
+        }
+        if (view.slotWait.empty()) {
+            return "Approved, waiting for the host to accept the world";
+        }
+        return std::string("Approved, ") + view.slotWait;
+    }
+
     void SetLastUploading(const Lobby::LobbyView& view) {
         if (!lines.empty() && lines.back().mark == LogMark::Wait) {
             SetLast("Uploading the world and the YAML (" + std::to_string(view.uploadsFinished) + "/" +

@@ -135,7 +135,12 @@ void DrawStatusHeader(const LobbyView& view) {
                                view.uploadsTotal);
             break;
         case LobbyPhase::Pending:
-            ImGui::TextColored(kYellow, "Lobby pending%s: waiting for host approval", name.c_str());
+            if (view.admission != Lobby::Admission::Approved) {
+                ImGui::TextColored(kYellow, "Lobby pending%s: waiting for host approval", name.c_str());
+            } else {
+                ImGui::TextColored(kYellow, "Lobby pending%s: %s", name.c_str(),
+                                   view.slotWait.empty() ? "waiting for the host to accept the world" : view.slotWait.c_str());
+            }
             break;
         case LobbyPhase::Ready:
             ImGui::TextColored(kGreen, "Lobby ready%s: waiting for the host to start the room", name.c_str());
