@@ -5,6 +5,24 @@
 //   - the phase after the whole transcript, and for approval-join after each server message, is the expected one.
 // Only LobbyMessages, LobbyParse and the LobbySession files are linked: no OpenSSL, no websocketpp, no game code.
 //
+// How the fixture lines are read (README, "Fixture format"):
+//   - c2s lines are what the client sends. Most are frames the session emits by itself (lobby.info, hello, ready,
+//     upload.*). A c2s `leave` that no rule of the session produced is a scripted player action ("the player leaves"
+//     after lobby.started, after a server fault, ...): the test then calls Leave(), as RotP's tests call
+//     session.leave(), and the frame it emits must be `leave`.
+//   - host lines are the host acting through the admin API; the session sees only the server messages that follow.
+//   - repeat blocks (lobby-info-rate-limit: 30 lobby.info requests) load-test the SERVER's per-address limiter. A
+//     joining client sends lobby.info once per connection, so the block is dropped (line numbers keep counting it)
+//     and the tail, lobby.info then the fatal rate-limited error then close 4429, is played.
+//
+// Skipped fixtures (see SkipReason; the list is printed with the reason). They need something this client does not
+// do or does not have: it claims only `slots.yaml` and `worlds.upload` and sends only lobby.info, hello, ready, leave
+// and upload.begin/chunk. So skipped are the transcripts that
+//   - send other c2s messages (slots.set, lobby.browse, file.get, ...: capabilities this client does not claim),
+//   - are server-side checks (raw or binary frames, deliberately invalid messages),
+//   - use a file the test plan lacks (an unlisted world $U/$UY, an oversize $BIG, an undeclared $MISSING, a second
+//     YAML $Y2).
+//
 //   lobby_session_test <fixtures dir>        exit code 0 = all pass (skips are listed, not failures)
 
 #include <algorithm>
@@ -80,21 +98,20 @@ json Resolve(const json& value) {
 
 std::vector<json> LoadLines(const fs::path& path) {
     std::vector<json> lines;
+    int lineNo = 0;
     std::ifstream file(path);
     std::string text;
     while (std::getline(file, text)) {
         if (text.empty()) {
             continue;
         }
-        const json line = json::parse(text);
+        json line = json::parse(text);
         if (line.value("dir", "") == "repeat") {
-            for (int i = 0; i < line.value("times", 1); ++i) {
-                for (const json& inner : line.at("lines")) {
-                    lines.push_back(inner);
-                }
-            }
+            // Server load test (see the header): not played, but the lines still count for the numbering.
+            lineNo += line.value("times", 1) * static_cast<int>(line.at("lines").size());
         } else {
-            lines.push_back(line);
+            line["lineNo"] = ++lineNo; // number as in the README: after the repeat expansion
+            lines.push_back(std::move(line));
         }
     }
     return lines;
@@ -146,6 +163,8 @@ class Player {
     void Apply(Step step);
     bool PeekResume(size_t from) const;
     std::string Expect(const json& msg, size_t index);
+    std::string Where(size_t index, const std::string& what) const;
+    std::string Seen() const;
 
     std::vector<json> mLines;
     LobbyState mState;
@@ -187,24 +206,36 @@ bool Player::PeekResume(size_t from) const {
     return false;
 }
 
+std::string Player::Where(size_t index, const std::string& what) const {
+    return "line " + std::to_string(mLines[index].value("lineNo", static_cast<int>(index) + 1)) + " (" + what + "): ";
+}
+
+// What the session is doing, for a failure message.
+std::string Player::Seen() const {
+    return std::string(" [phase ") + ToString(mState.phase) + "]";
+}
+
 std::string Player::Expect(const json& msg, size_t index) {
     const std::string type = msg.value("type", "");
-    const std::string where = "line " + std::to_string(index + 1) + " (c2s " + type + "): ";
+    const std::string expected = type + (msg.contains("seq") ? " seq " + msg.at("seq").dump() : std::string());
+    const std::string where = Where(index, "c2s " + type);
     if (mPending.empty()) {
-        return where + "the session sent nothing";
+        return where + "expected frame " + expected + ", the session sent nothing" + Seen();
     }
     const Pending got = mPending.front();
     mPending.erase(mPending.begin());
+    const std::string actual = got.type + (got.seq >= 0 ? " seq " + std::to_string(got.seq) : std::string());
     if (got.type != type) {
-        return where + "the session sent " + got.type;
+        return where + "expected frame " + expected + ", the session sent " + actual + Seen();
     }
     if (msg.contains("seq") && got.seq != msg.at("seq").get<int>() && !got.stream) {
-        return where + "seq " + std::to_string(got.seq) + " instead of " + std::to_string(msg.at("seq").get<int>());
+        return where + "expected frame " + expected + ", the session sent " + actual + Seen();
     }
     if (type == "hello") {
         const json& resume = msg.value("resume", json(nullptr));
         if (resume.is_null() == got.resumes) {
-            return where + (got.resumes ? "resumes, the fixture does not" : "does not resume, the fixture does");
+            return where + "expected hello " + (resume.is_null() ? "without" : "with") + " resume, the session sent hello " +
+                   (got.resumes ? "with" : "without") + " resume" + Seen();
         }
     }
     return {};
@@ -229,6 +260,9 @@ std::string Player::Play() {
         const std::string dir = line.value("dir", "");
         if (dir == "c2s") {
             const json& msg = line.at("msg");
+            if (msg.value("type", "") == "leave" && mPending.empty()) {
+                Apply(Leave(mState)); // a scripted player action: nothing in the session asks for this frame
+            }
             const std::string error = Expect(msg, i);
             if (!error.empty()) {
                 return error;
@@ -242,7 +276,7 @@ std::string Player::Play() {
         } else if (dir == "s2c") {
             const ParseOutcome parsed = ParseServerMessage(Resolve(line.at("msg")));
             if (parsed.kind == ParseOutcome::Kind::Invalid) {
-                return "line " + std::to_string(i + 1) + " (s2c): does not parse, field " + parsed.problem;
+                return Where(i, "s2c") + "does not parse, field " + parsed.problem + Seen();
             }
             if (parsed.kind == ParseOutcome::Kind::Message) {
                 Apply(Reduce(mState, parsed.message));
@@ -269,15 +303,17 @@ std::string Player::Play() {
     return {};
 }
 
-// What the session must end in, for the transcripts whose end is unambiguous.
+// What the session must end in, for the transcripts whose end is unambiguous. approval-join and internal-error end
+// with the player leaving (Idle); approval-join has been in Started just before (lobby.started).
 const std::map<std::string, LobbyPhase> kFinalPhase = {
-    { "approval-join", LobbyPhase::Ready },       { "open-join", LobbyPhase::Ready },
+    { "approval-join", LobbyPhase::Idle },        { "open-join", LobbyPhase::Ready },
     { "resume-pending", LobbyPhase::Ready },      { "resume-after-start", LobbyPhase::Started },
     { "start-failure", LobbyPhase::Started },     { "lobby-info", LobbyPhase::Hello },
     { "refused", LobbyPhase::Failed },            { "resume-refused", LobbyPhase::Failed },
     { "resume-invalid", LobbyPhase::Failed },     { "version-mismatch", LobbyPhase::Failed },
     { "lobby-locked", LobbyPhase::Failed },       { "lobby-closed", LobbyPhase::Failed },
-    { "lobby-info-unknown-code", LobbyPhase::Failed },
+    { "lobby-info-unknown-code", LobbyPhase::Failed }, { "lobby-info-rate-limit", LobbyPhase::Failed },
+    { "internal-error", LobbyPhase::Idle },
 };
 
 // Phase after each server message of approval-join, up to the first reconnect.
