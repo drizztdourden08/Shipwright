@@ -231,8 +231,8 @@ struct LobbyTransport::Impl {
         }
         current = con->get_handle();
         sendNow = [con](const std::string& text) {
-            websocketpp::lib::error_code e;
-            con->send(text, websocketpp::frame::opcode::text, e);
+            websocketpp::lib::error_code e = con->send(text, websocketpp::frame::opcode::text);
+            (void)e; // a failed send surfaces as a close, which the client already handles
         };
         closeNow = [con](uint16_t code) {
             websocketpp::lib::error_code e;
