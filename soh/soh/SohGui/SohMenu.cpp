@@ -2,7 +2,7 @@
 #include <ship/Context.h>
 
 #include "SohMenu.h"
-#include "soh/Network/Archipelia/Gui/ArchipeliaMenu.h"
+#include "soh/Network/Archipelia/Gui/ArchipeliaMenu.h" // Archipelia
 
 extern "C" {
 extern PlayState* gPlayState;
@@ -89,7 +89,7 @@ void SohMenu::AddMenuElements() {
     AddMenuEnhancements();
     AddMenuRandomizer();
     AddMenuNetwork();
-    Archipelia::AddArchipeliaMenu(*this);
+    Archipelia::AddArchipeliaMenu(*this); // Archipelia
     AddMenuDevTools();
 
     if (CVarGetInteger(CVAR_SETTING("Menu.SidebarSearch"), 0)) {

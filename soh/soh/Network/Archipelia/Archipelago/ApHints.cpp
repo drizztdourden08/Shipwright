@@ -115,8 +115,8 @@ std::vector<CustomMessage> BuildAdultAltar(const ApSnapshot& snapshot, const std
     }
     message.InsertNames(names);
     // The same composition Hint::GetHintMessage does for HINT_TYPE_ALTAR_ADULT, frozen with the options of this seed.
-    message += Hint::GetBridgeReqsText() + Hint::GetGanonBossKeyText() + Hint::GetGanonsSoulText() +
-               Hint::GetWinconText() + Template(RHT_ADULT_ALTAR_TEXT_END);
+    message += Rando::Hint::GetBridgeReqsText() + Rando::Hint::GetGanonBossKeyText() +
+               Rando::Hint::GetGanonsSoulText() + Rando::Hint::GetWinconText() + Template(RHT_ADULT_ALTAR_TEXT_END);
     return { message };
 }
 
@@ -188,7 +188,7 @@ void BuildStaticHints(const ApSnapshot& snapshot) {
             SPDLOG_ERROR("[Archipelia] static hint '{}' has no text in this build", name);
             continue;
         }
-        ctx->AddHint(hint, Hint(hint, messages));
+        ctx->AddHint(hint, Rando::Hint(hint, messages));
     }
 }
 
@@ -223,7 +223,7 @@ void BuildStoneHints(const ApSnapshot& snapshot) {
                                      LocationText(snapshot, TargetOfScout(snapshot, scout)) + "#.";
             message = Colored(text, { QM_RED, QM_GREEN });
         }
-        ctx->AddHint(hintOfStone->second, Hint(hintOfStone->second, std::vector<CustomMessage>{ message }));
+        ctx->AddHint(hintOfStone->second, Rando::Hint(hintOfStone->second, std::vector<CustomMessage>{ message }));
         ctx->GetItemLocation(stone)->SetPlacedItem(RG_HINT);
     }
 }
