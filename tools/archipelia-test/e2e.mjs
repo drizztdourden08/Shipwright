@@ -169,16 +169,30 @@ const main = async () => {
   watcher = new ResultWatcher({ resultPath, game, hardDeadline });
 
   if (mode === 'lobby') {
-    await phase('join lobby', () => watcher.waitFor('stage lobby-ready', (r) => r.stage === 'lobby-ready'));
-    await phase('start session', async () => {
-      // an unlisted world only makes its slot ready once the host has consented to it
-      const view = await getLobby(lobbyHost.admin, lobbyInfo.id);
-      for (const world of view?.worlds ?? []) {
-        if (world.trust?.level === 'unlisted' && !world.consent) {
-          await consentWorld(lobbyHost.admin, lobbyInfo.id, world.sha256);
-          log(`host consented to the unlisted world ${world.sha256}`);
+    await phase('join lobby', () =>
+      watcher.waitFor('stage lobby-pending or lobby-ready', (r) => r.stage === 'lobby-pending' || r.stage === 'lobby-ready'));
+    await phase('host consent', async () => {
+      // An unlisted world only makes its slot ready once the host has consented to it, and SoH reports lobby-ready only
+      // when its slot is ok: consent to each uploaded unlisted world while waiting for lobby-ready.
+      const consented = new Set();
+      for (;;) {
+        const view = await getLobby(lobbyHost.admin, lobbyInfo.id);
+        for (const world of view?.worlds ?? []) {
+          if (world.trust?.level === 'unlisted' && !world.consent && !consented.has(world.sha256)) {
+            await consentWorld(lobbyHost.admin, lobbyInfo.id, world.sha256);
+            consented.add(world.sha256);
+            log(`host consented to the unlisted world ${world.sha256}`);
+          }
+        }
+        try {
+          await watcher.waitFor('stage lobby-ready', (r) => r.stage === 'lobby-ready', 2);
+          return;
+        } catch (error) {
+          if (!/^timeout/.test(error.message)) throw error;
         }
       }
+    });
+    await phase('start session', async () => {
       // the host may need a moment until the uploaded slot counts as ready
       for (let attempt = 0; ; attempt += 1) {
         try {
