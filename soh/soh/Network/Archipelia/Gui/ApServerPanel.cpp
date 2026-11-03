@@ -13,7 +13,6 @@
 #include "soh/Network/Archipelia/Gui/ApHintWindow.h"
 #include "soh/Network/Archipelia/Gui/ApStatusOverlay.h"
 #include "soh/Network/Archipelia/Options/ApCVars.h"
-#include "soh/Network/Archipelia/Options/OptionsCVars.h"
 #include "soh/SohGui/SohGui.hpp"
 #include "soh/SohGui/UIWidgets.hpp"
 
@@ -53,10 +52,6 @@ bool DrawField(const char* label, const char* id, FieldState& field, bool secret
         return true;
     }
     return false;
-}
-
-void SaveCVarsNextFrame() {
-    Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
 }
 
 void DrawStatusLine(ArchipeliaService& service) {
@@ -149,16 +144,8 @@ void DrawServerPanel() {
     static FieldState sAddress;
     static FieldState sSlot;
     static FieldState sPassword;
-    static bool sSlotSeeded = false;
 
-    // The slot name is shared with the Options page (its CVar is the YAML name). The first time, the connection
-    // field takes that name, so the two agree until the player changes one of them.
-    if (!sSlotSeeded) {
-        sSlotSeeded = true;
-        if (service.GetSlotName().empty()) {
-            service.SetSlotName(CVarGetString(CVAR_ARCHIPELIA_SLOT_NAME, CVAR_ARCHIPELIA_SLOT_NAME_DEFAULT));
-        }
-    }
+    // The slot name is the Options page CVar (the YAML name); the service reads and writes that one.
     Follow(sAddress, service.GetAddress());
     Follow(sSlot, service.GetSlotName());
     Follow(sPassword, service.GetPassword());
@@ -168,8 +155,6 @@ void DrawServerPanel() {
     }
     if (DrawField("Slot name", "##ApSlotName", sSlot, false, active, "Player name in the room")) {
         service.SetSlotName(sSlot.text);
-        CVarSetString(CVAR_ARCHIPELIA_SLOT_NAME, sSlot.text.c_str());
-        SaveCVarsNextFrame();
     }
     if (DrawField("Password", "##ApPassword", sPassword, true, active, "Leave empty if the room has none")) {
         service.SetPassword(sPassword.text);
@@ -212,10 +197,6 @@ void DrawServerPanel() {
                  CheckboxOptions().DefaultValue(true).Color(THEME_COLOR));
     CVarCheckbox("Console shows only my events##ApLimitConsole", CVAR_AP_LIMIT_CONSOLE,
                  CheckboxOptions().Tooltip("Hide the lines about other players' items and chat.").Color(THEME_COLOR));
-}
-
-void DrawLobbyPlaceholder() {
-    ImGui::TextWrapped("Lobby join: coming in M3.");
 }
 
 } // namespace Archipelia
