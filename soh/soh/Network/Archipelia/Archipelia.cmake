@@ -79,3 +79,29 @@ elseif(NOT CMAKE_SYSTEM_NAME MATCHES "NintendoSwitch|CafeOS")
                 $<TARGET_FILE_DIR:${PROJECT_NAME}>/networking/cacert.pem
     )
 endif()
+
+# Option schema of the oot_soh apworld (exported by tools/apworld/export-schema.py), read by the Options page from
+# archipelia/ next to the game.
+set(ARCHIPELIA_SCHEMA
+    ${CMAKE_CURRENT_LIST_DIR}/data/options.json
+    ${CMAKE_CURRENT_LIST_DIR}/data/options.meta.json
+)
+# Licence texts of the fetched libraries, shipped under archipelia/licenses/<library>/.
+set(ARCHIPELIA_LICENSE_DIRS asio websocketpp wswrap apclientpp)
+if(NOT CMAKE_SYSTEM_NAME MATCHES "NintendoSwitch|CafeOS")
+    if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+        set(ARCHIPELIA_DATA_DEST ../Resources/archipelia)
+    else()
+        set(ARCHIPELIA_DATA_DEST ./archipelia)
+    endif()
+    install(FILES ${ARCHIPELIA_SCHEMA} DESTINATION ${ARCHIPELIA_DATA_DEST} COMPONENT ship)
+    foreach(lib ${ARCHIPELIA_LICENSE_DIRS})
+        file(GLOB lib_licenses LIST_DIRECTORIES false
+             ${${lib}_SOURCE_DIR}/LICENSE* ${${lib}_SOURCE_DIR}/COPYING* ${${lib}_SOURCE_DIR}/asio/LICENSE*)
+        install(FILES ${lib_licenses} DESTINATION ${ARCHIPELIA_DATA_DEST}/licenses/${lib} COMPONENT ship)
+    endforeach()
+    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:${PROJECT_NAME}>/archipelia
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ARCHIPELIA_SCHEMA} $<TARGET_FILE_DIR:${PROJECT_NAME}>/archipelia
+    )
+endif()
