@@ -11,6 +11,7 @@
 #ifdef __cplusplus
 
 #include <string>
+#include <vector>
 
 #include "LobbySession.h"
 #include "soh/Network/Archipelia/ArchipeliaService.h"
@@ -30,9 +31,21 @@ bool Start(const std::string& address, const std::string& code, const std::strin
 // True when a seat saved by an earlier run (or this one) can be resumed for this address and code.
 bool HasSavedSeat(const std::string& address, const std::string& code);
 
-// Leaves the lobby (token dropped, saved seat deleted), and disconnects the Archipelago client if the room had been
-// handed to it. Also forgets a saved seat when no session is running.
-void Leave();
+// Leaves the lobby (token dropped, saved seat deleted). Also forgets a saved seat when no session is running.
+// keepRoom = false (the default) also disconnects the Archipelago client if the room had been handed to it.
+// keepRoom = true leaves only the lobby: the room runs on its own, so the Archipelago connection stays until
+// DisconnectRoom() (the Lobby panel's Leave does this, the Server panel's Disconnect does not).
+void Leave(bool keepRoom = false);
+
+// True while the Archipelago client holds a room that this lobby handed over, with or without a lobby session.
+bool HasRoom();
+
+// Disconnects the Archipelago client from the room that the lobby handed over.
+void DisconnectRoom();
+
+// What the player should be told about the saved seat since the last call (a dead token cleared, a fresh join after a
+// server restart, a closed lobby). Plain sentences, oldest first, each given once.
+std::vector<std::string> TakeNotices();
 
 // What the screen shows. Pumps the network first.
 LobbyView State();
@@ -40,7 +53,8 @@ LobbyView State();
 // Pumps the network and hands a started room to the Archipelago client. Safe to call every frame.
 void Poll();
 
-// Why Start refused, else why the join failed, else empty.
+// Why Start refused, else why the join failed (as a sentence with what to do, Gui/ErrorTexts.h), else why the room
+// connection failed, else empty.
 std::string LastError();
 
 // Lobby phases mapped to the service's status; after the hand-off it is the Archipelago client's status.

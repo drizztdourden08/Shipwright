@@ -12,6 +12,7 @@
 #include "soh/Network/Archipelia/Archipelago/ApClient.h"
 #include "soh/Network/Archipelia/ArchipeliaService.h"
 #include "soh/Network/Archipelia/Gui/ApServerPanel.h"
+#include "soh/Network/Archipelia/Gui/LobbyDiscoveryPanel.h"
 #include "soh/Network/Archipelia/Gui/LobbyProgressLog.h"
 #include "soh/Network/Archipelia/Gui/LobbySummary.h"
 #include "soh/Network/Archipelia/Gui/OptionsState.h"
@@ -207,8 +208,9 @@ void DrawLog() {
     if (ImGui::BeginChild("##ApLobbyLog", ImVec2(0, ImGui::GetTextLineHeightWithSpacing() * lines), true)) {
         for (const LogLine& line : sLog.lines) {
             const bool ok = line.mark == LogMark::Ok;
-            ImGui::TextColored(ok ? kGreen : (line.mark == LogMark::Wait ? kYellow : kRed), "%s",
-                               ok ? "ok" : (line.mark == LogMark::Wait ? ".." : "!!"));
+            const bool yellow = line.mark == LogMark::Wait || line.mark == LogMark::Note;
+            ImGui::TextColored(ok ? kGreen : (yellow ? kYellow : kRed), "%s",
+                               ok ? "ok" : (line.mark == LogMark::Wait ? ".." : (line.mark == LogMark::Note ? "--" : "!!")));
             ImGui::SameLine();
             ImGui::PushTextWrapPos(0.0f);
             ImGui::TextUnformatted(line.text.c_str());
@@ -248,6 +250,9 @@ void DrawLobbyPanel() {
     options.EnsureLoaded();
     const LobbyView view = LobbyMode::State();
     sLog.Observe(view);
+    for (const std::string& notice : LobbyMode::TakeNotices()) { // the saved seat was cleared, a fresh join started...
+        sLog.AddNote(notice);
+    }
     if (view.phase != LobbyPhase::Idle) {
         sStarting = false;
     }
@@ -268,7 +273,7 @@ void DrawLobbyPanel() {
     }
     DrawStatusHeader(view);
     const std::string error = LobbyMode::LastError();
-    if (!error.empty() && view.phase != LobbyPhase::Failed) {
+    if (!error.empty() && view.phase != LobbyPhase::Failed && view.phase != LobbyPhase::Started) {
         ImGui::PushTextWrapPos(0.0f);
         ImGui::TextColored(kRed, "%s", error.c_str());
         ImGui::PopTextWrapPos();
@@ -280,6 +285,13 @@ void DrawLobbyPanel() {
         DrawSessionValues(sAddress.text, sCode.text, sDisplay.text, sSlot.text);
     } else {
         DrawField("Server", "##ApLobbyAddress", sAddress, CVAR_LOBBY_ADDRESS, false, "host:38290 (port is optional)");
+        std::string found;
+        if (DrawLobbyDiscovery(false, &found)) { // "Use" on a server heard on the network: fills the Server field
+            sAddress.text = found;
+            sAddress.synced = found;
+            CVarSetString(CVAR_LOBBY_ADDRESS, found.c_str());
+            Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
+        }
         DrawField("Lobby code", "##ApLobbyCode", sCode, CVAR_LOBBY_CODE, false, "K7QM-4XT2");
         DrawField("Display name", "##ApLobbyDisplay", sDisplay, CVAR_LOBBY_DISPLAY_NAME, false,
                   "Shown to the other members (empty = slot name)");
@@ -307,19 +319,33 @@ void DrawLobbyPanel() {
     const bool hasSeat = LobbyMode::HasSavedSeat(sAddress.text, sCode.text);
     leave.disabled = view.phase == LobbyPhase::Idle && !hasSeat && !sStarting;
     leave.disabledTooltip = "You are not in a lobby.";
+    leave.tooltip = "Leaves the lobby. A room that already started keeps its Archipelago connection: use Disconnect "
+                    "room to close that too.";
     if (Button("Leave lobby##ApLobbyLeave", leave)) {
-        LobbyMode::Leave();
+        const bool keeping = LobbyMode::HasRoom();
+        LobbyMode::Leave(true);
         sStarting = false;
         sLog.Clear();
+        if (keeping) {
+            sLog.Add(LogMark::Ok, "Left the lobby. The Archipelago connection to the room stays open.");
+        }
+    }
+    if (LobbyMode::HasRoom()) {
+        ImGui::SameLine();
+        if (Button("Disconnect room##ApLobbyDisconnectRoom",
+                   ButtonOptions().Size(Sizes::Inline).Color(Colors::Red))) {
+            LobbyMode::DisconnectRoom();
+            sLog.Add(LogMark::Ok, "Disconnected from the room.");
+        }
     }
     ImGui::SameLine();
     if (Button("Edit options##ApLobbyEditOptions", ButtonOptions().Size(Sizes::Inline).Color(THEME_COLOR))) {
         CVarSetString(CVAR_SETTING("Menu.ArchipeliaSidebarSection"), "Options");
     }
 
-    if (view.phase == LobbyPhase::Started) {
+    if (view.phase == LobbyPhase::Started || (view.phase == LobbyPhase::Idle && LobbyMode::HasRoom())) {
         Spacer(4.0f);
-        DrawRoomConnection();
+        DrawRoomConnection(); // after Leave lobby the room can still be connected
         DrawSeedBanner();
     }
     Spacer(4.0f);

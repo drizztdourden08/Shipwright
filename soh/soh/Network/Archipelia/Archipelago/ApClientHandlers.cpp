@@ -13,6 +13,8 @@
 
 #include <spdlog/spdlog.h>
 
+#include "soh/Network/Archipelia/Gui/ErrorTexts.h"
+
 // Archipelia: server -> client half of ApClient. The apclientpp callbacks are installed by RegisterApClientHandlers,
 // they convert apclientpp types to the plain types of ApInterfaces.h and call the On* members. Protocol flow after a
 // slot connects: version check, hint list + item/location groups in one Get, static hints from slot data, scout all
@@ -89,18 +91,6 @@ ApConsoleLine ToConsoleLine(const APClient& client, const APClient::PrintJSONArg
         line.nodes.push_back(std::move(out));
     }
     return line;
-}
-
-std::string RefusalText(const std::string& code) {
-    static const std::map<std::string, std::string> texts = {
-        { "InvalidSlot", "The slot name is not part of this room." },
-        { "InvalidGame", "That slot is not a Ship of Harkinian slot." },
-        { "InvalidPassword", "Wrong room password." },
-        { "IncompatibleVersion", "The server does not accept this client version." },
-        { "InvalidItemsHandling", "The server refused the item handling mode." },
-    };
-    const auto it = texts.find(code);
-    return it == texts.end() ? code : it->second;
 }
 } // namespace
 
@@ -215,11 +205,7 @@ void ApClient::OnRoomInfo() {
 }
 
 void ApClient::OnSlotRefused(const std::vector<std::string>& codes) {
-    std::string text = "The server refused the slot:";
-    for (const std::string& code : codes) {
-        text += " " + RefusalText(code);
-    }
-    Fail(text);
+    Fail(ApRefusalsText(codes));
 }
 
 bool ApClient::CheckVersion(const nlohmann::json& slotData, std::string* error) const {

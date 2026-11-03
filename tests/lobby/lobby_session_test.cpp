@@ -157,6 +157,7 @@ class Player {
     // Empty on success, else what went wrong.
     std::string Play();
     LobbyPhase Phase() const { return mState.phase; }
+    const LobbyState& State() const { return mState; }
     const std::vector<LobbyPhase>& PhasesAfterServerLines() const { return mPhases; }
 
   private:
@@ -388,6 +389,20 @@ int main(int argc, char** argv) {
         const auto expected = kFinalPhase.find(name);
         if (error.empty() && expected != kFinalPhase.end() && player.Phase() != expected->second) {
             error = std::string("ended in ") + ToString(player.Phase()) + ", expected " + ToString(expected->second);
+        }
+        // Resume edge cases: a token the lobby rejects, a member the host removed and a lobby that ended all end the
+        // session with the token dropped and the owner told to delete its saved copy (README, "The member token").
+        const std::map<std::string, std::string> kDeadToken = { { "resume-invalid", "resume-invalid" },
+                                                                 { "resume-refused", "refused" },
+                                                                 { "lobby-closed", "lobby-closed" } };
+        const auto dead = kDeadToken.find(name);
+        if (error.empty() && dead != kDeadToken.end()) {
+            const LobbyState& end = player.State();
+            if (!end.failure || end.failure->code != dead->second) {
+                error = "the failure should be " + dead->second;
+            } else if (!end.token.empty() || !end.forgetToken) {
+                error = "the dead token must be dropped (forgetToken)";
+            }
         }
         if (error.empty() && name == "approval-join") {
             const auto& got = player.PhasesAfterServerLines();

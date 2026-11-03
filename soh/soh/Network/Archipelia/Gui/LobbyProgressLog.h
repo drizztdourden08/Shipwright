@@ -5,11 +5,12 @@
 #include <string>
 #include <vector>
 
+#include "soh/Network/Archipelia/Gui/ErrorTexts.h"
 #include "soh/Network/Archipelia/Lobby/LobbySession.h"
 
 namespace Archipelia {
 
-enum class LogMark { Ok, Wait, Fail };
+enum class LogMark { Ok, Wait, Fail, Note }; // Note: something the player should know, not a step
 
 struct LogLine {
     LogMark mark;
@@ -46,6 +47,16 @@ struct ProgressLog {
         lines.push_back({ mark, text });
     }
 
+    // A note goes above the line still waiting, so that line stays the one the progress updates.
+    void AddNote(const std::string& text) {
+        const LogLine note{ LogMark::Note, text };
+        if (!lines.empty() && lines.back().mark == LogMark::Wait) {
+            lines.insert(lines.end() - 1, note);
+        } else {
+            lines.push_back(note);
+        }
+    }
+
     void SetLast(const std::string& text) {
         if (!lines.empty() && lines.back().mark == LogMark::Wait) {
             lines.back().text = text;
@@ -63,7 +74,7 @@ struct ProgressLog {
         }
         if (view.problem && view.problem->message != problem) {
             problem = view.problem->message;
-            Add(LogMark::Fail, "Note: " + problem);
+            Add(LogMark::Fail, LobbyErrorText(*view.problem));
         }
         if (view.lastFailure && view.lastFailure->message != generation) {
             generation = view.lastFailure->message; // the lobby could not generate: the session stays, the host may retry
@@ -111,7 +122,7 @@ struct ProgressLog {
                 break;
             case Lobby::LobbyPhase::Failed:
                 failed = true;
-                Add(LogMark::Fail, view.failure ? view.failure->message : "The join failed.");
+                Add(LogMark::Fail, view.failure ? LobbyErrorText(*view.failure) : "The join failed.");
                 break;
             case Lobby::LobbyPhase::Idle:
                 break;

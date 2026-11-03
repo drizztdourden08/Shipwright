@@ -102,7 +102,7 @@ void ArchipeliaService::SetPassword(const std::string& password) {
 }
 
 std::string ArchipeliaService::GetLastError() const {
-    return mMode == ConnectionMode::Server ? ApClient::GetInstance().GetError() : std::string();
+    return mMode == ConnectionMode::Server ? ApClient::GetInstance().GetError() : Lobby::LobbyMode::LastError();
 }
 
 bool ArchipeliaService::IsSnapshotReady() const {

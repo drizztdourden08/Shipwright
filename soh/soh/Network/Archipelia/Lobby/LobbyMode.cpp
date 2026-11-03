@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <vector>
 
 #include <libultraship/bridge/consolevariablebridge.h>
 #include <ship/Context.h>
@@ -12,10 +13,11 @@
 
 #include "LobbyClient.h"
 #include "LobbyUploads.h"
-#include "LobbyCVars.h"
+#include "LobbySeat.h"
 #include "WorldProof.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Network/Archipelia/Archipelago/ApClient.h"
+#include "soh/Network/Archipelia/Gui/ErrorTexts.h"
 #include "soh/ShipInit.hpp"
 #include "variables.h"
 
@@ -113,74 +115,80 @@ void HandOff(const StartedRoom& room) {
     }
 }
 
-// The saved seat. The token is bound to the address and lobby code it was issued for, so a changed address or code
-// never sends it somewhere else. It is a secret: never logged.
-struct Seat {
-    std::string token;
-    std::string memberId;
-    std::string address;
-    std::string code;
-};
-
-std::string CVarText(const char* name) {
-    const char* value = CVarGetString(name, "");
-    return value == nullptr ? std::string() : std::string(value);
-}
-
-void RequestCVarSave() {
-    Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
-}
-
-Seat LoadSeat() {
-    return { CVarText(CVAR_LOBBY_TOKEN), CVarText(CVAR_LOBBY_MEMBER_ID), CVarText(CVAR_LOBBY_SEAT_ADDRESS),
-             CVarText(CVAR_LOBBY_SEAT_CODE) };
-}
-
-// A usable seat for this address and (normalized) code, else an empty token.
-Seat MatchingSeat(const std::string& address, const std::string& normalizedCode) {
-    Seat seat = LoadSeat();
-    if (seat.token.empty() || seat.address != address || seat.code != normalizedCode) {
-        return Seat();
-    }
-    return seat;
-}
-
-std::string sSeatCode;       // normalized code of the running session
-std::string sSavedToken;     // what the CVars hold now, to write only on a change
-std::string sSavedMemberId;
-
-void SaveSeat(const std::string& token, const std::string& memberId) {
-    CVarSetString(CVAR_LOBBY_TOKEN, token.c_str());
-    CVarSetString(CVAR_LOBBY_MEMBER_ID, memberId.c_str());
-    CVarSetString(CVAR_LOBBY_SEAT_ADDRESS, sAddress.c_str());
-    CVarSetString(CVAR_LOBBY_SEAT_CODE, sSeatCode.c_str());
-    RequestCVarSave();
-    sSavedToken = token;
-    sSavedMemberId = memberId;
-}
-
-void ForgetSeat() {
-    if (!LoadSeat().token.empty() || !sSavedToken.empty()) {
-        CVarClear(CVAR_LOBBY_TOKEN);
-        CVarClear(CVAR_LOBBY_MEMBER_ID);
-        CVarClear(CVAR_LOBBY_SEAT_ADDRESS);
-        CVarClear(CVAR_LOBBY_SEAT_CODE);
-        RequestCVarSave();
-    }
-    sSavedToken.clear();
-    sSavedMemberId.clear();
-}
+std::string sSeatCode; // normalized code of the running session
+bool sHadSeat = false; // this session resumed a saved seat, or was welcomed and saved one
 
 // Keeps the saved seat equal to the lobby's: written after welcome, deleted when the token died or we left.
 void SyncSeat() {
     const std::string token = sClient.Token();
     if (!token.empty()) {
-        const std::string memberId = sClient.View().memberId;
-        if (token != sSavedToken || memberId != sSavedMemberId) {
-            SaveSeat(token, memberId);
+        Seat::Save(token, sClient.View().memberId, sAddress, sSeatCode);
+        sHadSeat = true;
+    } else if (sClient.ForgetToken()) {
+        Seat::Forget();
+    }
+}
+
+// ---- Resume edge cases (README "The member token and the resume path") ------------------------------------------
+// The state machine follows the protocol: a dead token ends the session (Failed) and is dropped. What the player
+// sees, and the fresh join after resume-invalid, are decided here.
+
+struct LastStart {
+    std::string address, code, slot, yaml, display;
+};
+LastStart sLast;
+std::vector<std::string> sNotices;
+int sFreshRejoins = 0; // fresh joins started after resume-invalid, since the last time a lobby got to Ready
+bool sFailureHandled = false;
+
+void Notice(const std::string& text) {
+    if (sNotices.size() >= 8) {
+        sNotices.erase(sNotices.begin());
+    }
+    sNotices.push_back(text);
+}
+
+// Runs once per failed session. resume-invalid (the server restarted, or forgot us): the token is already dropped;
+// join again as a new member, once the room is not running. lobby-not-found / lobby-closed / refused after a seat was
+// held: the lobby is gone or the host removed us, the seat is cleared and the player is told.
+void HandleFailedSession(const LobbyView& view) {
+    if (view.phase != LobbyPhase::Failed || !view.failure || sFailureHandled) {
+        return;
+    }
+    sFailureHandled = true;
+    const std::string& code = view.failure->code;
+    if (code == "resume-invalid") {
+        if (sHandedOff) {
+            Notice("Your saved seat is cleared. The room connection stays open.");
+        } else if (sFreshRejoins >= 3) {
+            Notice("Your saved seat is cleared. Joining again did not hold: press Join lobby to try once more.");
+        } else {
+            sFreshRejoins++;
+            Notice("Your saved seat is cleared (the lobby server probably restarted). Joining again as a new member.");
+            const LastStart again = sLast;
+            if (!Start(again.address, again.code, again.slot, again.yaml, again.display)) {
+                Notice("Could not join again: " + sError);
+            }
         }
-    } else if (sClient.ForgetToken() && !sSavedToken.empty()) {
-        ForgetSeat();
+    } else if (sHadSeat && (code == "lobby-not-found" || code == "lobby-closed")) {
+        Notice("Your saved seat is cleared: this lobby code is closed or no longer exists on this server. Ask the host "
+               "for the current code.");
+    } else if (sHadSeat && code == "refused") {
+        Notice("Your saved seat is cleared: the host removed you from this lobby.");
+    }
+}
+
+bool sRejoining = false; // HandleFailedSession is starting a fresh join
+
+Status RoomStatus() {
+    switch (ApClient::GetInstance().GetState()) {
+        case ApState::SlotConnected:
+        case ApState::Ready:
+            return Status::Connected;
+        case ApState::Failed:
+            return Status::Failed;
+        default:
+            return Status::Connecting;
     }
 }
 
@@ -199,6 +207,12 @@ bool Start(const std::string& address, const std::string& code, const std::strin
     sHandedUri.clear();
     sHandedSlot.clear();
     sStarted = false;
+    sFailureHandled = false;
+    if (!sRejoining) {
+        sFreshRejoins = 0;
+    }
+    sRejoining = false;
+    sLast = { address, code, slot, yaml, displayName };
 
     const std::optional<std::string> normalized = NormalizeLobbyCode(code);
     if (!normalized) {
@@ -246,12 +260,12 @@ bool Start(const std::string& address, const std::string& code, const std::strin
         config.caFile = cert;
     }
     // A saved seat for this very lobby is resumed (hello.resume): no lobby.info, no new member.
-    const Seat seat = MatchingSeat(address, *normalized);
+    const Seat::SavedSeat seat = Seat::Matching(address, *normalized);
     config.resumeToken = seat.token;
     config.resumeMemberId = seat.memberId;
     sSeatCode = *normalized;
-    sSavedToken = seat.token;
-    sSavedMemberId = seat.memberId;
+    sHadSeat = !seat.token.empty();
+    Seat::Remember(seat.token, seat.memberId);
     const auto pin = sPins.find(address);
     if (pin != sPins.end()) {
         config.pinnedFingerprint = pin->second;
@@ -265,24 +279,43 @@ bool Start(const std::string& address, const std::string& code, const std::strin
     return true;
 }
 
-void Leave() {
+void Leave(bool keepRoom) {
     if (sStarted) {
         sClient.Leave();
     }
+    sStarted = false;
+    sError.clear();
+    sNotices.clear();
+    Seat::Forget(); // leaving ends the membership, with or without a running session
+    if (keepRoom && sHandedOff) {
+        return; // the room runs on its own: the Archipelago connection stays until DisconnectRoom
+    }
+    DisconnectRoom();
+}
+
+bool HasRoom() {
+    return sHandedOff && ApClient::GetInstance().GetState() != ApState::Disconnected &&
+           ApClient::GetInstance().GetState() != ApState::Failed;
+}
+
+void DisconnectRoom() {
     if (sHandedOff) {
         ApClient::GetInstance().Disconnect();
     }
-    sStarted = false;
     sHandedOff = false;
     sHandedUri.clear();
     sHandedSlot.clear();
-    sError.clear();
-    ForgetSeat(); // leaving ends the membership, with or without a running session
+}
+
+std::vector<std::string> TakeNotices() {
+    std::vector<std::string> out;
+    out.swap(sNotices);
+    return out;
 }
 
 bool HasSavedSeat(const std::string& address, const std::string& code) {
     const std::optional<std::string> normalized = NormalizeLobbyCode(code);
-    return normalized && !MatchingSeat(address, *normalized).token.empty();
+    return normalized && !Seat::Matching(address, *normalized).token.empty();
 }
 
 void Poll() {
@@ -291,6 +324,18 @@ void Poll() {
     }
     sClient.Pump();
     SyncSeat();
+    const LobbyView view = sClient.View();
+    if (view.phase == LobbyPhase::Ready || view.phase == LobbyPhase::Started) {
+        sFreshRejoins = 0;
+    }
+    if (view.phase == LobbyPhase::Failed) {
+        sRejoining = true; // read by Start when HandleFailedSession joins again
+        HandleFailedSession(view);
+        sRejoining = false;
+    }
+    if (!sStarted) {
+        return; // the session was replaced by a failed fresh join
+    }
     while (const std::optional<StartedRoom> room = sClient.TakeRoom()) {
         HandOff(*room);
     }
@@ -310,11 +355,18 @@ std::string LastError() {
         return sError;
     }
     const LobbyView view = State();
-    return view.failure ? view.failure->message : std::string();
+    if (view.failure) {
+        return LobbyErrorText(*view.failure);
+    }
+    // The room phase: why the Archipelago client gave up, when it did.
+    return sHandedOff ? ApClient::GetInstance().GetError() : std::string();
 }
 
 Status GetStatus() {
     if (!sStarted) {
+        if (sHandedOff && HasRoom()) {
+            return RoomStatus(); // left the lobby, the room connection stays
+        }
         return sError.empty() ? Status::Disconnected : Status::Failed;
     }
     const LobbyView view = State();
@@ -331,15 +383,7 @@ Status GetStatus() {
     if (!sError.empty()) {
         return Status::Failed;
     }
-    switch (ApClient::GetInstance().GetState()) {
-        case ApState::SlotConnected:
-        case ApState::Ready:
-            return Status::Connected;
-        case ApState::Failed:
-            return Status::Failed;
-        default:
-            return Status::Connecting;
-    }
+    return RoomStatus();
 }
 
 } // namespace Archipelia::Lobby::LobbyMode
