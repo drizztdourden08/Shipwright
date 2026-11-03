@@ -1,6 +1,7 @@
 #include "ArchipeliaMenu.h"
 
 #include "soh/Network/Archipelia/ArchipeliaService.h"
+#include "soh/Network/Archipelia/Gui/OptionsPanel.h"
 #include "soh/SohGui/SohMenu.h"
 #include "soh/cvar_prefixes.h"
 
@@ -46,6 +47,13 @@ void AddArchipeliaMenu(SohGui::SohMenu& menu) {
     menu.AddWidget(path, "Not connected", WIDGET_TEXT).PreFunc([](WidgetInfo& info) {
         info.name = StatusText(ArchipeliaService::GetInstance().GetStatus());
     });
+
+    // Options: the whole page is drawn from the option schema by DrawOptionsPanel.
+    WidgetPath optionsPath = { "Archipelia", "Options", SECTION_COLUMN_1 };
+    menu.AddSidebarEntry("Archipelia", optionsPath.sidebarName, 1);
+    menu.AddWidget(optionsPath, "Options", WIDGET_CUSTOM)
+        .CustomFunction([](WidgetInfo& info) { DrawOptionsPanel(); })
+        .HideInSearch(true);
 }
 
 } // namespace Archipelia
