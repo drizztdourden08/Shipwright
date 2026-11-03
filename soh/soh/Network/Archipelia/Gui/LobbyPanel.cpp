@@ -10,6 +10,7 @@
 
 #include "soh/Network/Archipelia/Archipelago/ApClient.h"
 #include "soh/Network/Archipelia/ArchipeliaService.h"
+#include "soh/Network/Archipelia/Gui/LobbyProgressLog.h"
 #include "soh/Network/Archipelia/Gui/OptionsState.h"
 #include "soh/Network/Archipelia/Lobby/LobbyCVars.h"
 #include "soh/Network/Archipelia/Lobby/LobbyMessages.h"
@@ -62,119 +63,7 @@ void DrawField(const char* label, const char* id, FieldState& field, const char*
     }
 }
 
-// ---- Progress log ---------------------------------------------------------------------------------------------
-
-enum class Mark { Ok, Wait, Fail };
-
-struct LogLine {
-    Mark mark;
-    std::string text;
-};
-
-// Builds the log from what the lobby view shows, one line per step reached. Nothing secret goes in.
-struct ProgressLog {
-    std::vector<LogLine> lines;
-    bool tracking = false;
-    LobbyPhase phase = LobbyPhase::Idle;
-    int finished = -1;
-    std::string problem;
-    bool failed = false;
-
-    void Clear() {
-        lines.clear();
-        tracking = false;
-        phase = LobbyPhase::Idle;
-        finished = -1;
-        problem.clear();
-        failed = false;
-    }
-
-    // A new line closes the one still waiting.
-    void Add(Mark mark, const std::string& text) {
-        if (!lines.empty() && lines.back().mark == Mark::Wait) {
-            lines.back().mark = Mark::Ok;
-        }
-        lines.push_back({ mark, text });
-    }
-
-    void SetLast(const std::string& text) {
-        if (!lines.empty()) {
-            lines.back().text = text;
-        }
-    }
-
-    void Observe(const LobbyView& view) {
-        if (view.phase == LobbyPhase::Idle && !tracking) {
-            return;
-        }
-        tracking = true;
-        if (view.phase == LobbyPhase::Uploading && view.uploadsFinished != finished) {
-            finished = view.uploadsFinished;
-            SetLastUploading(view);
-        }
-        if (view.problem && view.problem->message != problem) {
-            problem = view.problem->message;
-            Add(Mark::Fail, "Note: " + problem);
-        }
-        if (view.phase == phase) {
-            return;
-        }
-        phase = view.phase;
-        switch (phase) {
-            case LobbyPhase::Info:
-                Add(Mark::Wait, "Asking the lobby about itself (lobby.info)");
-                break;
-            case LobbyPhase::Hello:
-                if (!view.lobbyAp.empty()) {
-                    Add(Mark::Ok, "lobby.info: joinable, runs Archipelago " + view.lobbyAp);
-                }
-                Add(Mark::Wait, "Joining the lobby");
-                break;
-            case LobbyPhase::Uploading:
-                Add(Mark::Ok, view.trust == Trust::Verified ? "World verified (signed apworld)"
-                                                            : "Joined as an unlisted client (apworld not signed)");
-                finished = view.uploadsFinished;
-                Add(Mark::Wait, std::string());
-                SetLastUploading(view);
-                break;
-            case LobbyPhase::Pending:
-                Done("Uploaded the world and the YAML");
-                Add(Mark::Wait, "Waiting for host approval");
-                break;
-            case LobbyPhase::Ready:
-                Done("Approved by the host");
-                Add(Mark::Wait, "Ready, waiting for the host to start the room");
-                break;
-            case LobbyPhase::Started:
-                Done("Room started" + (view.roomAddress.empty() ? std::string() : " at " + view.roomAddress));
-                break;
-            case LobbyPhase::Failed:
-                failed = true;
-                Add(Mark::Fail, view.failure ? view.failure->message : "The join failed.");
-                break;
-            case LobbyPhase::Idle:
-                break;
-        }
-    }
-
-  private:
-    void SetLastUploading(const LobbyView& view) {
-        if (!lines.empty() && lines.back().mark == Mark::Wait) {
-            SetLast("Uploading the world and the YAML (" + std::to_string(view.uploadsFinished) + "/" +
-                    std::to_string(view.uploadsTotal) + ")");
-        }
-    }
-
-    // Renames the line that was waiting and closes it, or adds a finished line.
-    void Done(const std::string& text) {
-        if (!lines.empty() && lines.back().mark == Mark::Wait) {
-            lines.back().text = text;
-            lines.back().mark = Mark::Ok;
-        } else {
-            Add(Mark::Ok, text);
-        }
-    }
-};
+// ---- Progress log (LobbyProgressLog.h) --------------------------------------------------------------------------
 
 ProgressLog sLog;
 bool sStarting = false; // Join was accepted but the connection has not opened yet (the phase is still Idle)
@@ -306,9 +195,9 @@ void DrawLog() {
             ImGui::TextDisabled("Nothing yet. Press Join lobby.");
         }
         for (const LogLine& line : sLog.lines) {
-            const bool ok = line.mark == Mark::Ok;
-            ImGui::TextColored(ok ? kGreen : (line.mark == Mark::Wait ? kYellow : kRed), "%s",
-                               ok ? "ok" : (line.mark == Mark::Wait ? ".." : "!!"));
+            const bool ok = line.mark == LogMark::Ok;
+            ImGui::TextColored(ok ? kGreen : (line.mark == LogMark::Wait ? kYellow : kRed), "%s",
+                               ok ? "ok" : (line.mark == LogMark::Wait ? ".." : "!!"));
             ImGui::SameLine();
             ImGui::PushTextWrapPos(0.0f);
             ImGui::TextUnformatted(line.text.c_str());
@@ -326,19 +215,19 @@ void Join(const std::string& address, const std::string& code, const std::string
     const PlayerYamlResult& yaml = options.Preview();
     sLog.Clear();
     if (!yaml.ok) {
-        sLog.Add(Mark::Fail, "The player YAML is not valid. Fix it on the Options page.");
+        sLog.Add(LogMark::Fail, "The player YAML is not valid. Fix it on the Options page.");
         return;
     }
     if (LobbyMode::HasSavedSeat(address, code)) {
-        sLog.Add(Mark::Ok, "Resuming your saved seat in this lobby");
+        sLog.Add(LogMark::Ok, "Resuming your saved seat in this lobby");
     }
     if (!LobbyMode::Start(address, code, options.SlotName(), yaml.text, display)) {
-        sLog.Add(Mark::Fail, LobbyMode::LastError());
+        sLog.Add(LogMark::Fail, LobbyMode::LastError());
         return;
     }
     sStarting = true;
     sLog.tracking = true;
-    sLog.Add(Mark::Wait, "Connecting to the lobby");
+    sLog.Add(LogMark::Wait, "Connecting to the lobby");
 }
 
 } // namespace
