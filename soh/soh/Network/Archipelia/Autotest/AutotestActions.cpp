@@ -145,12 +145,19 @@ void WatchDeath() {
 // kaleido code reads input->press.button, which PadMgr_RequestPadData overwrites at the start of every frame, so the
 // press is added at OnGameStateMainStart (after that read, before Play_Update), the way PauseBufferInputs does. It is
 // the same input a button press produces, for one frame. Nothing is saved: "Save?" is answered No.
+// Answering "Save?" also does gameOverCtx->state++ (GAMEOVER_DEATH_MENU + 1, an unnamed state that GameOver_Update
+// ignores and that lasts until the respawn reloads the scene), so "Continue?" is shown past GAMEOVER_DEATH_MENU: the
+// hook accepts every death menu state below GAMEOVER_REVIVE_START.
 constexpr int16_t kPauseDeathSave = 0xE;     // "Save?"
 constexpr int16_t kPauseDeathContinue = 0x10; // "Continue?"
 
+int16_t sLastAnswered = -1; // the pause state we last pressed A in, to log each prompt once
+
 void AnswerDeathMenu() {
     if (!ApGameBridge::Impl::InGame() || gPlayState == nullptr ||
-        gPlayState->gameOverCtx.state != GAMEOVER_DEATH_MENU) {
+        gPlayState->gameOverCtx.state < GAMEOVER_DEATH_MENU ||
+        gPlayState->gameOverCtx.state >= GAMEOVER_REVIVE_START) {
+        sLastAnswered = -1;
         return;
     }
     PauseContext* pauseCtx = &gPlayState->pauseCtx;
@@ -162,6 +169,10 @@ void AnswerDeathMenu() {
         return;
     }
     gPlayState->state.input[0].press.button |= BTN_A;
+    if (sLastAnswered == pauseCtx->state) {
+        return;
+    }
+    sLastAnswered = pauseCtx->state;
     SPDLOG_INFO("[Archipelia] autotest: death menu state {:#x}, pressing A on {}", static_cast<int>(pauseCtx->state),
                 pauseCtx->promptChoice == 0 ? "Yes (continue)" : "No (do not save)");
 }
