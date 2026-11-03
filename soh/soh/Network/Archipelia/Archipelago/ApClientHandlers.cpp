@@ -207,7 +207,11 @@ void ApClient::OnSocketDisconnected() {
 }
 
 void ApClient::OnRoomInfo() {
-    mClient->ConnectSlot(mSlotName, mPassword, kApItemsHandling, BuildTags(), { 0, 6, 7 });
+    // apclientpp calls this before it checks its cache and sends GetDataPackage, so the package is not there yet and
+    // is_data_package_valid() is stale. ConnectSlot is sent by Poll once the package is complete (ConnectSlotWhenReady),
+    // otherwise Connected arrives before DataPackage and every name lookup answers "Unknown".
+    mAwaitingDataPackage = true;
+    mDataPackageWaitStartMs = NowMs();
 }
 
 void ApClient::OnSlotRefused(const std::vector<std::string>& codes) {
@@ -286,6 +290,7 @@ void ApClient::OnSlotConnected(const nlohmann::json& slotData) {
         mSnapshot.missingLocations.insert(name);
     }
     if (mLocationIds.count("Unknown")) {
+        // ConnectSlotWhenReady only connects once the package is complete, so it truly lacks our game
         Fail("The data package of the server is missing Ship of Harkinian locations.");
         return;
     }

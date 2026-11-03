@@ -22,6 +22,7 @@
 #include "ApInterfaces.h"
 
 class APClient; // apclientpp, only included by ApClient.cpp, ApClientHandlers.cpp and ApClientInitData.cpp
+class APDataPackageStore;
 
 namespace Archipelia {
 
@@ -97,6 +98,7 @@ class ApClient {
     std::string HintsKey() const;
     int64_t NowMs() const;
     void PushConsole(ApConsoleLine&& line);
+    void ConnectSlotWhenReady();
 
     // ApClientHandlers.cpp: server -> client logic (the apclientpp lambdas are in RegisterApClientHandlers)
     void OnSocketError(const std::string& message);
@@ -116,6 +118,7 @@ class ApClient {
     void StartScouts();
     void ParseHints(const nlohmann::json& hints);
 
+    std::unique_ptr<APDataPackageStore> mDataPackageStore; // declared before mClient: it must outlive the client
     std::unique_ptr<APClient> mClient;
     ApBridgeCallbacks mBridge;
     ApState mState = ApState::Disconnected;
@@ -136,6 +139,8 @@ class ApClient {
     int mRetries = 0;
     bool mInPoll = false;
     bool mTeardownPending = false;
+    bool mAwaitingDataPackage = false; // RoomInfo seen, ConnectSlot waits for the data package
+    int64_t mDataPackageWaitStartMs = 0;
     bool mGoalSent = false;
     bool mDeathLink = false;
     int64_t mLastDeathMs = -1000000;

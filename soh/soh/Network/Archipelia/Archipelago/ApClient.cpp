@@ -16,6 +16,7 @@
 #include <ship/Context.h>
 #include <spdlog/spdlog.h>
 
+#include "ApDataPackageStore.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Network/Archipelia/Options/ApCVars.h"
 #include "soh/ShipInit.hpp"
@@ -24,6 +25,7 @@ namespace Archipelia {
 
 namespace {
 constexpr int64_t kDeathEchoWindowMs = 10000;
+constexpr int64_t kDataPackageTimeoutMs = 60000;
 
 // apclientpp throws when a send hits a closed socket; the game must never see that.
 template <typename F> bool Safe(F&& f) {
@@ -74,6 +76,7 @@ bool ApClient::Connect(const std::string& uri, const std::string& slotName, cons
     mPassword = password;
     mError.clear();
     mRetries = 0;
+    mAwaitingDataPackage = false;
     mGoalSent = false;
     mDeathLink = CVarGetInteger(CVAR_AP_DEATH_LINK, 0) != 0;
 
@@ -84,8 +87,10 @@ bool ApClient::Connect(const std::string& uri, const std::string& slotName, cons
         cert.clear();
     }
 
+    // Data packages are cached under <app data>/archipelia/datapackage, so a repeat connect needs no download.
+    mDataPackageStore = MakeApDataPackageStore(Ship::Context::GetPathRelativeToAppDirectory("archipelia/datapackage"));
     try {
-        mClient = std::make_unique<APClient>(uuid, kApGameName, uri, cert);
+        mClient = std::make_unique<APClient>(uuid, kApGameName, uri, cert, mDataPackageStore.get());
     } catch (const std::exception& e) {
         Fail(std::string("Could not start the client: ") + e.what());
         return false;
@@ -115,6 +120,7 @@ void ApClient::Teardown(ApState finalState) {
         });
         mClient.reset();
     }
+    mAwaitingDataPackage = false;
     mTeardownPending = false;
     mState = finalState;
     if (wasActive && mBridge.onDisconnected) {
@@ -141,6 +147,7 @@ void ApClient::Poll() {
     mInPoll = true;
     try {
         mClient->poll();
+        ConnectSlotWhenReady();
     } catch (const std::exception& e) {
         Fail(std::string("Connection error: ") + e.what());
     }
@@ -148,6 +155,22 @@ void ApClient::Poll() {
     if (mTeardownPending) {
         Teardown(mState == ApState::Failed ? ApState::Failed : ApState::Disconnected);
     }
+}
+
+// apclientpp downloads the data package asynchronously after RoomInfo, or loads it from the cache. After a poll that has
+// processed RoomInfo, is_data_package_valid() is false while a download is pending and true once every game is there.
+void ApClient::ConnectSlotWhenReady() {
+    if (!mAwaitingDataPackage || mState == ApState::Failed) {
+        return;
+    }
+    if (!mClient->is_data_package_valid()) {
+        if (NowMs() - mDataPackageWaitStartMs > kDataPackageTimeoutMs) {
+            Fail("The server did not send its data package in time.");
+        }
+        return;
+    }
+    mAwaitingDataPackage = false;
+    mClient->ConnectSlot(mSlotName, mPassword, kApItemsHandling, BuildTags(), { 0, 6, 7 });
 }
 
 void ApClient::ResetSnapshot() {
