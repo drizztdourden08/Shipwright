@@ -109,11 +109,12 @@ if(NOT CMAKE_SYSTEM_NAME MATCHES "NintendoSwitch|CafeOS")
     # bundle oot_soh.apworld.sigstore.json (written by the release workflow's attestation step). The client sends both
     # to a lobby in `hello`, see tools/apworld/README.md. They are optional: each file is installed and copied only
     # when it exists in ARCHIPELIA_APWORLD_DIR as CMake configures, so a build without them still works (re-run CMake
-    # after building the apworld).
+    # after building the apworld). oot_soh.apworld.json is the builds manifest of the Archipelia client-kit (the same
+    # script writes it); it ships beside the apworld.
     set(ARCHIPELIA_APWORLD_DIR ${CMAKE_SOURCE_DIR}/build/archipelia-apworld CACHE PATH
-        "Folder with oot_soh.apworld and oot_soh.apworld.sigstore.json, installed into archipelia/ when present")
+        "Folder with oot_soh.apworld, oot_soh.apworld.json and oot_soh.apworld.sigstore.json, installed into archipelia/ when present")
     set(ARCHIPELIA_APWORLD_FILES)
-    foreach(apworld_file oot_soh.apworld oot_soh.apworld.sigstore.json)
+    foreach(apworld_file oot_soh.apworld oot_soh.apworld.json oot_soh.apworld.sigstore.json)
         if(EXISTS ${ARCHIPELIA_APWORLD_DIR}/${apworld_file})
             list(APPEND ARCHIPELIA_APWORLD_FILES ${ARCHIPELIA_APWORLD_DIR}/${apworld_file})
         else()
