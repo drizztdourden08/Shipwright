@@ -1152,6 +1152,10 @@ extern "C" u16 Randomizer_Item_Give(PlayState* play, GetItemEntry giEntry) {
 
     RandomizerGet item = (RandomizerGet)giEntry.getItemId;
 
+    if (item >= RG_ARCHIPELAGO_ITEM_PROGRESSION && item <= RG_ARCHIPELAGO_ITEM_JUNK) { // Archipelia: foreign item
+        return Return_Item_Entry(giEntry, RG_NONE);
+    }
+
     // Gameplay stats: Update the time the item was obtained
     Randomizer_GameplayStats_SetTimestamp(item);
 

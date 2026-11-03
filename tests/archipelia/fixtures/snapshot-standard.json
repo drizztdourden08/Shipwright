@@ -1,0 +1,610 @@
+{
+  "uri": "archipelago.gg:38281",
+  "slotName": "Link",
+  "alias": "Link",
+  "roomSeed": "Xk3pQ9aTRn-vB7mZ2LwEyg",
+  "team": 0,
+  "slot": 1,
+  "slotData": {
+    "closed_forest": 2,
+    "kakariko_gate": 1,
+    "door_of_time": 2,
+    "zoras_fountain": 1,
+    "sleeping_waterfall": 0,
+    "jabu_jabu": 0,
+    "lock_overworld_doors": 0,
+    "fortress_carpenters": 1,
+    "rainbow_bridge": 7,
+    "rainbow_bridge_greg_modifier": 0,
+    "rainbow_bridge_stones_required": 3,
+    "rainbow_bridge_medallions_required": 6,
+    "rainbow_bridge_dungeon_rewards_required": 9,
+    "rainbow_bridge_dungeons_required": 8,
+    "rainbow_bridge_skull_tokens_required": 50,
+    "ganons_trials": 0,
+    "ganons_trials_count": 6,
+    "required_trials": [],
+    "triforce_hunt": 0,
+    "triforce_hunt_pieces_total": 30,
+    "triforce_hunt_pieces_required": 18,
+    "shuffle_songs": 1,
+    "shuffle_skull_tokens": 0,
+    "skulls_sun_song": 0,
+    "shuffle_kokiri_sword": 0,
+    "shuffle_master_sword": 0,
+    "shuffle_childs_wallet": 0,
+    "shuffle_tycoon_wallet": 0,
+    "shuffle_ocarinas": 0,
+    "shuffle_ocarina_buttons": 0,
+    "shuffle_swim": 0,
+    "shuffle_gerudo_membership_card": 0,
+    "shuffle_weird_egg": 0,
+    "shuffle_fishing_pole": 0,
+    "shuffle_deku_stick_bag": 0,
+    "shuffle_deku_nut_bag": 0,
+    "shuffle_freestanding_items": 0,
+    "shuffle_shops": 0,
+    "shuffle_shops_item_amount": 4,
+    "shop_prices": {},
+    "shop_vanilla_items": {},
+    "shuffle_fish": 0,
+    "shuffle_scrubs": 0,
+    "shuffle_beehives": 0,
+    "shuffle_cows": 0,
+    "shuffle_pots": 0,
+    "shuffle_crates": 0,
+    "shuffle_trees": 0,
+    "shuffle_merchants": 0,
+    "shuffle_frog_song_rupees": 0,
+    "shuffle_adult_trade_items": 0,
+    "shuffle_boss_souls": 0,
+    "shuffle_fountain_fairies": 0,
+    "shuffle_stone_fairies": 0,
+    "shuffle_bean_fairies": 0,
+    "shuffle_song_fairies": 0,
+    "shuffle_grass": 0,
+    "shuffle_dungeon_rewards": 0,
+    "maps_and_compasses": 0,
+    "ganons_castle_boss_key": 5,
+    "ganons_castle_boss_key_greg_modifier": 0,
+    "ganons_castle_boss_key_stones_required": 3,
+    "ganons_castle_boss_key_medallions_required": 6,
+    "ganons_castle_boss_key_dungeon_rewards_required": 6,
+    "ganons_castle_boss_key_dungeons_required": 8,
+    "ganons_castle_boss_key_skull_tokens_required": 50,
+    "small_key_shuffle": 2,
+    "gerudo_fortress_key_shuffle": 0,
+    "boss_key_shuffle": 2,
+    "key_rings": 0,
+    "key_rings_count": 0,
+    "gerudo_fortress_key_ring": 0,
+    "forest_temple_key_ring": 0,
+    "fire_temple_key_ring": 0,
+    "water_temple_key_ring": 0,
+    "spirit_temple_key_ring": 0,
+    "shadow_temple_key_ring": 0,
+    "bottom_of_the_well_key_ring": 0,
+    "gerudo_training_ground_key_ring": 0,
+    "ganons_castle_key_ring": 0,
+    "big_poe_target_count": 1,
+    "skip_child_zelda": 1,
+    "skip_epona_race": 1,
+    "complete_mask_quest": 1,
+    "skip_scarecrows_song": 1,
+    "start_with_links_pocket": 0,
+    "start_with_kokiri_sword": 0,
+    "start_with_deku_shield": 0,
+    "start_with_master_sword": 0,
+    "start_with_ocarina": 0,
+    "start_with_stick_ammo": 0,
+    "start_with_nut_ammo": 0,
+    "start_with_magic_beans": 0,
+    "start_with_zeldas_lullaby": 0,
+    "start_with_eponas_song": 0,
+    "start_with_sarias_song": 0,
+    "start_with_suns_song": 0,
+    "start_with_song_of_time": 0,
+    "start_with_song_of_storms": 0,
+    "start_with_minuet": 0,
+    "start_with_bolero": 0,
+    "start_with_serenade": 0,
+    "start_with_requiem": 0,
+    "start_with_nocturne": 0,
+    "start_with_prelude": 0,
+    "full_wallets": 1,
+    "bombchu_bag": 0,
+    "bombchu_drops": 1,
+    "blue_fire_arrows": 1,
+    "sunlight_arrows": 1,
+    "rocs_feather": 0,
+    "infinite_upgrades": 0,
+    "skeleton_key": 0,
+    "slingbow_break_beehives": 1,
+    "starting_age": 0,
+    "shuffle_100_gs_reward": 0,
+    "ice_trap_count": 6,
+    "ice_trap_filler_replacement": 0,
+    "no_logic": 0,
+    "apworld_version": "1.4.2",
+    "enable_all_tricks": 0,
+    "tricks_in_logic": [],
+    "medallion_locked_trials": 0,
+    "starting_hearts": 3,
+    "hint_clarity": 2,
+    "gossip_stone_hints": 1,
+    "tot_altar_hint": 1,
+    "ganondorf_hint": 1,
+    "sheik_la_hint": 1,
+    "boss_key_hint": 1,
+    "dampe_diary_hint": 1,
+    "greg_hint": 1,
+    "saria_hint": 1,
+    "mido_hint": 1,
+    "frog_game_hint": 1,
+    "ocarina_of_time_hint": 1,
+    "big_goron_hint": 1,
+    "big_poe_hint": 1,
+    "chicken_hint": 1,
+    "malon_hint": 1,
+    "horseback_archery_hint": 1,
+    "fishing_pole_hint": 1,
+    "scrub_hints": 1,
+    "merchant_hints": 1,
+    "gs_10_hint": 1,
+    "gs_20_hint": 1,
+    "gs_30_hint": 1,
+    "gs_40_hint": 1,
+    "gs_50_hint": 1,
+    "gs_100_hint": 1,
+    "mask_shop_hint": 1,
+    "static_hints": {},
+    "hintable_items": [
+      1,
+      2,
+      3
+    ],
+    "archipelago_seed": 2893746151
+  },
+  "players": [
+    {
+      "slot": 1,
+      "alias": "Link",
+      "name": "Link",
+      "game": "Ship of Harkinian"
+    },
+    {
+      "slot": 2,
+      "alias": "Samus",
+      "name": "Samus",
+      "game": "Super Metroid"
+    }
+  ],
+  "scouts": {
+    "KF Kokiri Sword Chest": {
+      "locationId": 28,
+      "itemId": 1,
+      "itemName": "Kokiri Sword",
+      "itemGame": "Ship of Harkinian",
+      "player": 1,
+      "playerName": "Link",
+      "flags": 3
+    },
+    "KF Mido Top Left Chest": {
+      "locationId": 24,
+      "itemId": 156,
+      "itemName": "Deku Seeds (30)",
+      "itemGame": "Ship of Harkinian",
+      "player": 1,
+      "playerName": "Link",
+      "flags": 0
+    },
+    "Deku Tree Map Chest": {
+      "locationId": 140,
+      "itemId": 78,
+      "itemName": "Great Deku Tree Map",
+      "itemGame": "Ship of Harkinian",
+      "player": 1,
+      "playerName": "Link",
+      "flags": 0
+    },
+    "Deku Tree Compass Chest": {
+      "locationId": 143,
+      "itemId": 88,
+      "itemName": "Great Deku Tree Compass",
+      "itemGame": "Ship of Harkinian",
+      "player": 1,
+      "playerName": "Link",
+      "flags": 0
+    },
+    "Deku Tree Queen Gohma Heart Container": {
+      "locationId": 153,
+      "itemId": 141,
+      "itemName": "Heart Container",
+      "itemGame": "Ship of Harkinian",
+      "player": 1,
+      "playerName": "Link",
+      "flags": 2
+    },
+    "Link's Pocket": {
+      "locationId": 1,
+      "itemId": 124,
+      "itemName": "Kokiri's Emerald",
+      "itemGame": "Ship of Harkinian",
+      "player": 1,
+      "playerName": "Link",
+      "flags": 1
+    },
+    "HC Zeldas Letter": {
+      "locationId": 62,
+      "itemId": 27,
+      "itemName": "Zelda's Letter",
+      "itemGame": "Ship of Harkinian",
+      "player": 1,
+      "playerName": "Link",
+      "flags": 1
+    },
+    "Song from Impa": {
+      "locationId": 12,
+      "itemId": 66,
+      "itemName": "Zelda's Lullaby",
+      "itemGame": "Ship of Harkinian",
+      "player": 1,
+      "playerName": "Link",
+      "flags": 1
+    },
+    "Song from Malon": {
+      "locationId": 13,
+      "itemId": 67,
+      "itemName": "Epona's Song",
+      "itemGame": "Ship of Harkinian",
+      "player": 1,
+      "playerName": "Link",
+      "flags": 1
+    },
+    "Market ToT Light Arrow Cutscene": {
+      "locationId": 59,
+      "itemId": 103,
+      "itemName": "Ganon's Castle Boss Key",
+      "itemGame": "Ship of Harkinian",
+      "player": 1,
+      "playerName": "Link",
+      "flags": 1
+    },
+    "LH Underwater Item": {
+      "locationId": 114,
+      "itemId": 45,
+      "itemName": "Progressive Scale",
+      "itemGame": "Ship of Harkinian",
+      "player": 1,
+      "playerName": "Link",
+      "flags": 1
+    },
+    "ZR Magic Bean Salesman": {
+      "locationId": 745,
+      "itemId": 23,
+      "itemName": "Magic Bean",
+      "itemGame": "Ship of Harkinian",
+      "player": 1,
+      "playerName": "Link",
+      "flags": 1
+    },
+    "Kak 10 Gold Skulltula Reward": {
+      "locationId": 74,
+      "itemId": 44,
+      "itemName": "Progressive Wallet",
+      "itemGame": "Ship of Harkinian",
+      "player": 1,
+      "playerName": "Link",
+      "flags": 1
+    },
+    "Dodongos Cavern Map Chest": {
+      "locationId": 154,
+      "itemId": 79,
+      "itemName": "Dodongo's Cavern Map",
+      "itemGame": "Ship of Harkinian",
+      "player": 1,
+      "playerName": "Link",
+      "flags": 0
+    },
+    "GC Maze Left Chest": {
+      "locationId": 96,
+      "itemId": 142,
+      "itemName": "Ice Trap",
+      "itemGame": "Ship of Harkinian",
+      "player": 1,
+      "playerName": "Link",
+      "flags": 4
+    },
+    "Forest Temple First Room Chest": {
+      "locationId": 201,
+      "itemId": 104,
+      "itemName": "Forest Temple Small Key",
+      "itemGame": "Ship of Harkinian",
+      "player": 1,
+      "playerName": "Link",
+      "flags": 1
+    },
+    "Forest Temple Boss Key Chest": {
+      "locationId": 207,
+      "itemId": 98,
+      "itemName": "Forest Temple Boss Key",
+      "itemGame": "Ship of Harkinian",
+      "player": 1,
+      "playerName": "Link",
+      "flags": 1
+    },
+    "Fire Temple Boss Key Chest": {
+      "locationId": 229,
+      "itemId": 11,
+      "itemName": "Hover Boots",
+      "itemGame": "Ship of Harkinian",
+      "player": 1,
+      "playerName": "Link",
+      "flags": 1
+    },
+    "Sheik in Forest": {
+      "locationId": 18,
+      "itemId": 72,
+      "itemName": "Minuet of Forest",
+      "itemGame": "Ship of Harkinian",
+      "player": 1,
+      "playerName": "Link",
+      "flags": 1
+    },
+    "Song from Ocarina of Time": {
+      "locationId": 16,
+      "itemId": 70,
+      "itemName": "Song of Time",
+      "itemGame": "Ship of Harkinian",
+      "player": 1,
+      "playerName": "Link",
+      "flags": 1
+    },
+    "LW Skull Kid": {
+      "locationId": 36,
+      "itemId": 136,
+      "itemName": "Blue Rupee",
+      "itemGame": "Ship of Harkinian",
+      "player": 1,
+      "playerName": "Link",
+      "flags": 0
+    },
+    "Market Bombchu Bowling First Prize": {
+      "locationId": 44,
+      "itemId": 150,
+      "itemName": "Bombchus (20)",
+      "itemGame": "Ship of Harkinian",
+      "player": 1,
+      "playerName": "Link",
+      "flags": 0
+    },
+    "Kak Anju as Child": {
+      "locationId": 66,
+      "itemId": 54,
+      "itemName": "Empty Bottle",
+      "itemGame": "Ship of Harkinian",
+      "player": 1,
+      "playerName": "Link",
+      "flags": 1
+    },
+    "GC Maze Right Chest": {
+      "locationId": 97,
+      "itemId": 140,
+      "itemName": "Piece of Heart",
+      "itemGame": "Ship of Harkinian",
+      "player": 1,
+      "playerName": "Link",
+      "flags": 2
+    },
+    "Market Shooting Gallery": {
+      "locationId": 43,
+      "itemId": 4096,
+      "itemName": "Missile Expansion",
+      "itemGame": "Super Metroid",
+      "player": 2,
+      "playerName": "Samus",
+      "flags": 0
+    },
+    "LH Child Fishing": {
+      "locationId": 115,
+      "itemId": 4097,
+      "itemName": "Morph Ball",
+      "itemGame": "Super Metroid",
+      "player": 2,
+      "playerName": "Samus",
+      "flags": 1
+    },
+    "HF Ocarina of Time Item": {
+      "locationId": 38,
+      "itemId": 4098,
+      "itemName": "Charge Beam",
+      "itemGame": "Super Metroid",
+      "player": 2,
+      "playerName": "Samus",
+      "flags": 3
+    },
+    "ZR Frogs Zelda's Lullaby": {
+      "locationId": 757,
+      "itemId": 4099,
+      "itemName": "Energy Tank",
+      "itemGame": "Super Metroid",
+      "player": 2,
+      "playerName": "Samus",
+      "flags": 2
+    },
+    "GC Maze Center Chest": {
+      "locationId": 98,
+      "itemId": 4102,
+      "itemName": "Super Missile",
+      "itemGame": "Super Metroid",
+      "player": 2,
+      "playerName": "Samus",
+      "flags": 1
+    },
+    "LW Ocarina Memory Game": {
+      "locationId": 31,
+      "itemId": 4104,
+      "itemName": "Power Bomb",
+      "itemGame": "Super Metroid",
+      "player": 2,
+      "playerName": "Samus",
+      "flags": 1
+    }
+  },
+  "checkedLocations": [],
+  "missingLocations": [
+    "Deku Tree Compass Chest",
+    "Deku Tree Map Chest",
+    "Deku Tree Queen Gohma Heart Container",
+    "Dodongos Cavern Map Chest",
+    "Fire Temple Boss Key Chest",
+    "Forest Temple Boss Key Chest",
+    "Forest Temple First Room Chest",
+    "GC Maze Center Chest",
+    "GC Maze Left Chest",
+    "GC Maze Right Chest",
+    "HC Zeldas Letter",
+    "HF Ocarina of Time Item",
+    "KF Kokiri Sword Chest",
+    "KF Mido Top Left Chest",
+    "Kak 10 Gold Skulltula Reward",
+    "Kak Anju as Child",
+    "LH Child Fishing",
+    "LH Underwater Item",
+    "LW Ocarina Memory Game",
+    "LW Skull Kid",
+    "Link's Pocket",
+    "Market Bombchu Bowling First Prize",
+    "Market Shooting Gallery",
+    "Market ToT Light Arrow Cutscene",
+    "Sheik in Forest",
+    "Song from Impa",
+    "Song from Malon",
+    "Song from Ocarina of Time",
+    "ZR Frogs Zelda's Lullaby",
+    "ZR Magic Bean Salesman"
+  ],
+  "itemGroups": {},
+  "locationGroups": {},
+  "staticHints": {
+    "Ganondorf Hint": [
+      {
+        "player": 2,
+        "playerName": "Samus",
+        "game": "Super Metroid",
+        "locationId": 8193,
+        "locationName": "Norfair - Ice Beam"
+      },
+      {
+        "player": 1,
+        "playerName": "Link",
+        "game": "Ship of Harkinian",
+        "locationId": 28,
+        "locationName": "KF Kokiri Sword Chest"
+      }
+    ],
+    "Sheik in Ganons Castle Hint": [
+      {
+        "player": 2,
+        "playerName": "Samus",
+        "game": "Super Metroid",
+        "locationId": 8192,
+        "locationName": "Brinstar - Morph Ball"
+      }
+    ],
+    "Dampe's Diary Hint": [
+      {
+        "player": 1,
+        "playerName": "Link",
+        "game": "Ship of Harkinian",
+        "locationId": 1,
+        "locationName": "Link's Pocket"
+      }
+    ],
+    "Saria's Magic Hint": [
+      {
+        "player": 2,
+        "playerName": "Samus",
+        "game": "Super Metroid",
+        "locationId": 8194,
+        "locationName": "Maridia - Spazer"
+      }
+    ],
+    "Mido's Kokiri Sword Hint": [
+      {
+        "player": 1,
+        "playerName": "Link",
+        "game": "Ship of Harkinian",
+        "locationId": 28,
+        "locationName": "KF Kokiri Sword Chest"
+      }
+    ],
+    "ToT Altar as Child": [
+      {
+        "player": 1,
+        "playerName": "Link",
+        "game": "Ship of Harkinian",
+        "locationId": 1,
+        "locationName": "Link's Pocket"
+      },
+      {
+        "player": 2,
+        "playerName": "Samus",
+        "game": "Super Metroid",
+        "locationId": 8195,
+        "locationName": "Crateria - Power Bomb Room"
+      },
+      {
+        "player": 1,
+        "playerName": "Link",
+        "game": "Ship of Harkinian",
+        "locationId": 114,
+        "locationName": "LH Underwater Item"
+      }
+    ],
+    "ToT Altar as Adult": [
+      {
+        "player": 1,
+        "playerName": "Link",
+        "game": "Ship of Harkinian",
+        "locationId": 207,
+        "locationName": "Forest Temple Boss Key Chest"
+      },
+      {
+        "player": 1,
+        "playerName": "Link",
+        "game": "Ship of Harkinian",
+        "locationId": 229,
+        "locationName": "Fire Temple Boss Key Chest"
+      },
+      {
+        "player": 2,
+        "playerName": "Samus",
+        "game": "Super Metroid",
+        "locationId": 8197,
+        "locationName": "Norfair - Hi-Jump Boots"
+      },
+      {
+        "player": 1,
+        "playerName": "Link",
+        "game": "Ship of Harkinian",
+        "locationId": 96,
+        "locationName": "GC Maze Left Chest"
+      },
+      {
+        "player": 2,
+        "playerName": "Samus",
+        "game": "Super Metroid",
+        "locationId": 8196,
+        "locationName": "Brinstar - Charge Beam Room"
+      },
+      {
+        "player": 1,
+        "playerName": "Link",
+        "game": "Ship of Harkinian",
+        "locationId": 66,
+        "locationName": "Kak Anju as Child"
+      }
+    ]
+  }
+}

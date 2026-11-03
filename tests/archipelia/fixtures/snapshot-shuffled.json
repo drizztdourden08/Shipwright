@@ -1,0 +1,557 @@
+{
+  "uri": "ap.example.org:50000",
+  "slotName": "Zelda",
+  "alias": "",
+  "roomSeed": "q7Hn2sLd0WkPz5RfB1cTuA",
+  "team": 0,
+  "slot": 2,
+  "slotData": {
+    "closed_forest": 0,
+    "kakariko_gate": 0,
+    "door_of_time": 1,
+    "zoras_fountain": 1,
+    "sleeping_waterfall": 0,
+    "jabu_jabu": 0,
+    "lock_overworld_doors": 0,
+    "fortress_carpenters": 1,
+    "rainbow_bridge": 4,
+    "rainbow_bridge_greg_modifier": 0,
+    "rainbow_bridge_stones_required": 3,
+    "rainbow_bridge_medallions_required": 6,
+    "rainbow_bridge_dungeon_rewards_required": 7,
+    "rainbow_bridge_dungeons_required": 8,
+    "rainbow_bridge_skull_tokens_required": 50,
+    "ganons_trials": 1,
+    "ganons_trials_count": 3,
+    "required_trials": [
+      "Forest Trial",
+      "Water Trial",
+      "Light Trial"
+    ],
+    "triforce_hunt": 1,
+    "triforce_hunt_pieces_total": 40,
+    "triforce_hunt_pieces_required": 24,
+    "shuffle_songs": 3,
+    "shuffle_skull_tokens": 3,
+    "skulls_sun_song": 0,
+    "shuffle_kokiri_sword": 1,
+    "shuffle_master_sword": 0,
+    "shuffle_childs_wallet": 1,
+    "shuffle_tycoon_wallet": 1,
+    "shuffle_ocarinas": 1,
+    "shuffle_ocarina_buttons": 0,
+    "shuffle_swim": 0,
+    "shuffle_gerudo_membership_card": 0,
+    "shuffle_weird_egg": 1,
+    "shuffle_fishing_pole": 0,
+    "shuffle_deku_stick_bag": 0,
+    "shuffle_deku_nut_bag": 0,
+    "shuffle_freestanding_items": 0,
+    "shuffle_shops": 1,
+    "shuffle_shops_item_amount": 2,
+    "shop_prices": {
+      "Market Bazaar Item 1": 25,
+      "Market Bazaar Item 2": 40,
+      "Market Bazaar Item 3": 60
+    },
+    "shop_vanilla_items": {
+      "KF Shop Item 2": "Buy Deku Nut (5)",
+      "KF Shop Item 3": "Buy Deku Stick (1)"
+    },
+    "shuffle_fish": 1,
+    "shuffle_scrubs": 2,
+    "shuffle_beehives": 0,
+    "shuffle_cows": 1,
+    "shuffle_pots": 3,
+    "shuffle_crates": 0,
+    "shuffle_trees": 0,
+    "shuffle_merchants": 0,
+    "shuffle_frog_song_rupees": 0,
+    "shuffle_adult_trade_items": 0,
+    "shuffle_boss_souls": 2,
+    "shuffle_fountain_fairies": 0,
+    "shuffle_stone_fairies": 0,
+    "shuffle_bean_fairies": 0,
+    "shuffle_song_fairies": 0,
+    "shuffle_grass": 0,
+    "shuffle_dungeon_rewards": 4,
+    "maps_and_compasses": 3,
+    "ganons_castle_boss_key": 1,
+    "ganons_castle_boss_key_greg_modifier": 0,
+    "ganons_castle_boss_key_stones_required": 3,
+    "ganons_castle_boss_key_medallions_required": 6,
+    "ganons_castle_boss_key_dungeon_rewards_required": 6,
+    "ganons_castle_boss_key_dungeons_required": 8,
+    "ganons_castle_boss_key_skull_tokens_required": 50,
+    "small_key_shuffle": 5,
+    "gerudo_fortress_key_shuffle": 3,
+    "boss_key_shuffle": 5,
+    "key_rings": 1,
+    "key_rings_count": 2,
+    "gerudo_fortress_key_ring": 0,
+    "forest_temple_key_ring": 1,
+    "fire_temple_key_ring": 1,
+    "water_temple_key_ring": 0,
+    "spirit_temple_key_ring": 0,
+    "shadow_temple_key_ring": 0,
+    "bottom_of_the_well_key_ring": 0,
+    "gerudo_training_ground_key_ring": 0,
+    "ganons_castle_key_ring": 0,
+    "big_poe_target_count": 1,
+    "skip_child_zelda": 0,
+    "skip_epona_race": 1,
+    "complete_mask_quest": 1,
+    "skip_scarecrows_song": 1,
+    "start_with_links_pocket": 1,
+    "start_with_kokiri_sword": 0,
+    "start_with_deku_shield": 1,
+    "start_with_master_sword": 0,
+    "start_with_ocarina": 2,
+    "start_with_stick_ammo": 1,
+    "start_with_nut_ammo": 0,
+    "start_with_magic_beans": 0,
+    "start_with_zeldas_lullaby": 0,
+    "start_with_eponas_song": 0,
+    "start_with_sarias_song": 0,
+    "start_with_suns_song": 0,
+    "start_with_song_of_time": 0,
+    "start_with_song_of_storms": 0,
+    "start_with_minuet": 0,
+    "start_with_bolero": 0,
+    "start_with_serenade": 0,
+    "start_with_requiem": 0,
+    "start_with_nocturne": 0,
+    "start_with_prelude": 0,
+    "full_wallets": 1,
+    "bombchu_bag": 2,
+    "bombchu_drops": 1,
+    "blue_fire_arrows": 1,
+    "sunlight_arrows": 1,
+    "rocs_feather": 1,
+    "infinite_upgrades": 1,
+    "skeleton_key": 0,
+    "slingbow_break_beehives": 1,
+    "starting_age": 1,
+    "shuffle_100_gs_reward": 0,
+    "ice_trap_count": 10,
+    "ice_trap_filler_replacement": 0,
+    "no_logic": 0,
+    "apworld_version": "1.4.2",
+    "enable_all_tricks": 0,
+    "tricks_in_logic": [
+      "Fewer Tunic Requirements",
+      "Hidden Grottos without Stone of Agony",
+      "Kokiri Sword Randomizer Skip"
+    ],
+    "medallion_locked_trials": 1,
+    "starting_hearts": 5,
+    "hint_clarity": 1,
+    "gossip_stone_hints": 3,
+    "tot_altar_hint": 1,
+    "ganondorf_hint": 1,
+    "sheik_la_hint": 1,
+    "boss_key_hint": 1,
+    "dampe_diary_hint": 1,
+    "greg_hint": 1,
+    "saria_hint": 1,
+    "mido_hint": 1,
+    "frog_game_hint": 1,
+    "ocarina_of_time_hint": 1,
+    "big_goron_hint": 1,
+    "big_poe_hint": 1,
+    "chicken_hint": 1,
+    "malon_hint": 1,
+    "horseback_archery_hint": 1,
+    "fishing_pole_hint": 1,
+    "scrub_hints": 1,
+    "merchant_hints": 1,
+    "gs_10_hint": 1,
+    "gs_20_hint": 1,
+    "gs_30_hint": 1,
+    "gs_40_hint": 1,
+    "gs_50_hint": 1,
+    "gs_100_hint": 1,
+    "mask_shop_hint": 1,
+    "static_hints": {},
+    "hintable_items": [
+      1,
+      2,
+      3
+    ],
+    "archipelago_seed": 61452
+  },
+  "players": [
+    {
+      "slot": 1,
+      "alias": "Link",
+      "name": "Link",
+      "game": "Super Metroid"
+    },
+    {
+      "slot": 2,
+      "alias": "",
+      "name": "Zelda",
+      "game": "Ship of Harkinian"
+    },
+    {
+      "slot": 3,
+      "alias": "Ganon",
+      "name": "Ganon",
+      "game": "A Link to the Past"
+    }
+  ],
+  "scouts": {
+    "KF Kokiri Sword Chest": {
+      "locationId": 28,
+      "itemId": 39,
+      "itemName": "Progressive Hookshot",
+      "itemGame": "Ship of Harkinian",
+      "player": 2,
+      "playerName": "Zelda",
+      "flags": 1
+    },
+    "KF Shop Item 1": {
+      "locationId": 624,
+      "itemId": 0,
+      "itemName": "Buy Deku Nut (5)",
+      "itemGame": "Ship of Harkinian",
+      "player": 2,
+      "playerName": "Zelda",
+      "flags": 0
+    },
+    "Market Bazaar Item 1": {
+      "locationId": 632,
+      "itemId": 0,
+      "itemName": "Buy Bombs (5) [25]",
+      "itemGame": "Ship of Harkinian",
+      "player": 2,
+      "playerName": "Zelda",
+      "flags": 0
+    },
+    "Market Bazaar Item 2": {
+      "locationId": 633,
+      "itemId": 0,
+      "itemName": "Buy Arrows (30)",
+      "itemGame": "Ship of Harkinian",
+      "player": 2,
+      "playerName": "Zelda",
+      "flags": 0
+    },
+    "Kak 10 Gold Skulltula Reward": {
+      "locationId": 74,
+      "itemId": 194,
+      "itemName": "Triforce Piece",
+      "itemGame": "Ship of Harkinian",
+      "player": 2,
+      "playerName": "Zelda",
+      "flags": 1
+    },
+    "KF GS Know It All House": {
+      "locationId": 480,
+      "itemId": 38,
+      "itemName": "Gold Skulltula Token",
+      "itemGame": "Ship of Harkinian",
+      "player": 2,
+      "playerName": "Zelda",
+      "flags": 1
+    },
+    "KF GS Bean Patch": {
+      "locationId": 481,
+      "itemId": 194,
+      "itemName": "Triforce Piece",
+      "itemGame": "Ship of Harkinian",
+      "player": 2,
+      "playerName": "Zelda",
+      "flags": 1
+    },
+    "LW Deku Scrub Near Bridge": {
+      "locationId": 688,
+      "itemId": 49,
+      "itemName": "Progressive Magic Meter",
+      "itemGame": "Ship of Harkinian",
+      "player": 2,
+      "playerName": "Zelda",
+      "flags": 1
+    },
+    "LW Deku Scrub Grotto Front": {
+      "locationId": 691,
+      "itemId": 0,
+      "itemName": "Deku Nut Bag",
+      "itemGame": "Ship of Harkinian",
+      "player": 2,
+      "playerName": "Zelda",
+      "flags": 1
+    },
+    "HF Cow Grotto Cow": {
+      "locationId": 748,
+      "itemId": 142,
+      "itemName": "Ice Trap",
+      "itemGame": "Ship of Harkinian",
+      "player": 2,
+      "playerName": "Zelda",
+      "flags": 4
+    },
+    "KF Links House Cow": {
+      "locationId": 747,
+      "itemId": 60,
+      "itemName": "Bottle with Fish",
+      "itemGame": "Ship of Harkinian",
+      "player": 2,
+      "playerName": "Zelda",
+      "flags": 1
+    },
+    "Link's Pocket": {
+      "locationId": 1,
+      "itemId": 126,
+      "itemName": "Zora's Sapphire",
+      "itemGame": "Ship of Harkinian",
+      "player": 2,
+      "playerName": "Zelda",
+      "flags": 1
+    },
+    "Deku Tree Map Chest": {
+      "locationId": 140,
+      "itemId": 6,
+      "itemName": "Hylian Shield",
+      "itemGame": "Ship of Harkinian",
+      "player": 2,
+      "playerName": "Zelda",
+      "flags": 0
+    },
+    "Forest Temple First Room Chest": {
+      "locationId": 201,
+      "itemId": 114,
+      "itemName": "Forest Temple Key Ring",
+      "itemGame": "Ship of Harkinian",
+      "player": 2,
+      "playerName": "Zelda",
+      "flags": 1
+    },
+    "LW Skull Kid": {
+      "locationId": 36,
+      "itemId": 203,
+      "itemName": "Ganon's Soul",
+      "itemGame": "Ship of Harkinian",
+      "player": 2,
+      "playerName": "Zelda",
+      "flags": 1
+    },
+    "Market Bombchu Bowling First Prize": {
+      "locationId": 44,
+      "itemId": 0,
+      "itemName": "Progressive Bombchu",
+      "itemGame": "Ship of Harkinian",
+      "player": 2,
+      "playerName": "Zelda",
+      "flags": 1
+    },
+    "Song from Malon": {
+      "locationId": 13,
+      "itemId": 204,
+      "itemName": "Ocarina A Button",
+      "itemGame": "Ship of Harkinian",
+      "player": 2,
+      "playerName": "Zelda",
+      "flags": 1
+    },
+    "Song from Impa": {
+      "locationId": 12,
+      "itemId": 276,
+      "itemName": "Roc's Feather",
+      "itemGame": "Ship of Harkinian",
+      "player": 2,
+      "playerName": "Zelda",
+      "flags": 1
+    },
+    "KF Mido Top Left Chest": {
+      "locationId": 24,
+      "itemId": 4096,
+      "itemName": "Missile Expansion",
+      "itemGame": "Super Metroid",
+      "player": 1,
+      "playerName": "Link",
+      "flags": 0
+    },
+    "Deku Tree Compass Chest": {
+      "locationId": 143,
+      "itemId": 4103,
+      "itemName": "Varia Suit",
+      "itemGame": "Super Metroid",
+      "player": 1,
+      "playerName": "Link",
+      "flags": 1
+    },
+    "LH Underwater Item": {
+      "locationId": 114,
+      "itemId": 4105,
+      "itemName": "Spring Ball",
+      "itemGame": "Super Metroid",
+      "player": 1,
+      "playerName": "Link",
+      "flags": 1
+    },
+    "Song from Ocarina of Time": {
+      "locationId": 16,
+      "itemId": 16393,
+      "itemName": "Slingshot",
+      "itemGame": "A Link to the Past",
+      "player": 3,
+      "playerName": "Ganon",
+      "flags": 1
+    },
+    "ZR Magic Bean Salesman": {
+      "locationId": 745,
+      "itemId": 16401,
+      "itemName": "Bomb Upgrade (+5)",
+      "itemGame": "A Link to the Past",
+      "player": 3,
+      "playerName": "Ganon",
+      "flags": 2
+    },
+    "Market Bazaar Item 3": {
+      "locationId": 634,
+      "itemId": 16395,
+      "itemName": "Rupees (20)",
+      "itemGame": "A Link to the Past",
+      "player": 3,
+      "playerName": "Ganon",
+      "flags": 0
+    },
+    "LW Deku Scrub Near Deku Theater Left": {
+      "locationId": 689,
+      "itemId": 16392,
+      "itemName": "Fire Rod",
+      "itemGame": "A Link to the Past",
+      "player": 3,
+      "playerName": "Ganon",
+      "flags": 1
+    }
+  },
+  "checkedLocations": [
+    "Link's Pocket"
+  ],
+  "missingLocations": [
+    "Deku Tree Compass Chest",
+    "Deku Tree Map Chest",
+    "Forest Temple First Room Chest",
+    "HF Cow Grotto Cow",
+    "KF GS Bean Patch",
+    "KF GS Know It All House",
+    "KF Kokiri Sword Chest",
+    "KF Links House Cow",
+    "KF Mido Top Left Chest",
+    "KF Shop Item 1",
+    "Kak 10 Gold Skulltula Reward",
+    "LH Underwater Item",
+    "LW Deku Scrub Grotto Front",
+    "LW Deku Scrub Near Bridge",
+    "LW Deku Scrub Near Deku Theater Left",
+    "LW Skull Kid",
+    "Market Bazaar Item 1",
+    "Market Bazaar Item 2",
+    "Market Bazaar Item 3",
+    "Market Bombchu Bowling First Prize",
+    "Song from Impa",
+    "Song from Malon",
+    "Song from Ocarina of Time",
+    "ZR Magic Bean Salesman"
+  ],
+  "itemGroups": {
+    "Super Metroid": {
+      "Beams": [
+        "Charge Beam",
+        "Ice Beam",
+        "Spazer"
+      ],
+      "Suits": [
+        "Varia Suit"
+      ],
+      "Everything": [
+        "Missile Expansion",
+        "Varia Suit",
+        "Spring Ball"
+      ]
+    },
+    "A Link to the Past": {
+      "Rods": [
+        "Fire Rod",
+        "Ice Rod"
+      ],
+      "Everything": [
+        "Fire Rod",
+        "Slingshot"
+      ]
+    }
+  },
+  "locationGroups": {
+    "Super Metroid": {
+      "Brinstar": [
+        "Brinstar - Morph Ball",
+        "Brinstar - Charge Beam Room"
+      ],
+      "Norfair": [
+        "Norfair - Ice Beam",
+        "Norfair - Hi-Jump Boots"
+      ],
+      "Everywhere": [
+        "Brinstar - Morph Ball",
+        "Norfair - Ice Beam"
+      ]
+    },
+    "Ship of Harkinian": {
+      "Kokiri Forest": [
+        "KF Kokiri Sword Chest",
+        "KF Mido Top Left Chest",
+        "KF Shop Item 1"
+      ],
+      "Everywhere": [
+        "KF Kokiri Sword Chest"
+      ]
+    }
+  },
+  "staticHints": {
+    "Ganondorf Hint": [
+      {
+        "player": 1,
+        "playerName": "Link",
+        "game": "Super Metroid",
+        "locationId": 8193,
+        "locationName": "Norfair - Ice Beam"
+      },
+      {
+        "player": 2,
+        "playerName": "Zelda",
+        "game": "Ship of Harkinian",
+        "locationId": 28,
+        "locationName": "KF Kokiri Sword Chest"
+      }
+    ],
+    "Sheik in Ganons Castle Hint": [
+      {
+        "player": 1,
+        "playerName": "Link",
+        "game": "Super Metroid",
+        "locationId": 8192,
+        "locationName": "Brinstar - Morph Ball"
+      }
+    ],
+    "Ganon's Boss Key Hint": [
+      {
+        "player": 2,
+        "playerName": "Zelda",
+        "game": "Ship of Harkinian",
+        "locationId": 74,
+        "locationName": "Kak 10 Gold Skulltula Reward"
+      }
+    ],
+    "Fishing Pole Hint": [
+      {
+        "player": 2,
+        "playerName": "Zelda",
+        "game": "Ship of Harkinian",
+        "locationId": 1,
+        "locationName": "Link's Pocket"
+      }
+    ]
+  }
+}
