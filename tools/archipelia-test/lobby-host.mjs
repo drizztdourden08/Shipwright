@@ -150,6 +150,24 @@ export const createLobby = async (admin, { engine, roomPort, name = 'Autotest', 
 // The lobby as the host sees it: { phase, members: [{ id, admission, trust, ready, slots: [{ state, ... }] }], worlds: [{ sha256, trust, consent, ... }] }.
 export const getLobby = (admin, lobbyId) => admin.call('lobby.get', { lobbyId });
 
+// The password of the room the lobby started, as a member gets it in lobby.started. The admin view (lobby.get) only
+// carries room.passwordRef, the name of the secret; the headless server keeps its secrets in plain text in
+// <dataDir>/secrets/secrets.json ({ <name>: { name, value, ... } }), so the host side reads the value there.
+// Returns null when the room has no password. Never log the value.
+export const roomPasswordOf = async (admin, lobbyId, dataDir) => {
+  const ref = (await getLobby(admin, lobbyId))?.room?.passwordRef;
+  if (!ref) return null;
+  const file = join(dataDir, 'secrets', 'secrets.json');
+  let value;
+  try {
+    value = JSON.parse(readFileSync(file, 'utf8'))?.[ref]?.value;
+  } catch (error) {
+    throw new Error(`the room password secret ${ref} cannot be read from ${file}: ${error.message}`);
+  }
+  if (typeof value !== 'string' || value === '') throw new Error(`the secrets file ${file} has no value for ${ref}`);
+  return value;
+};
+
 // Unlisted worlds (trust.level 'unlisted') only count as ready once the host consents to their sha256.
 export const consentWorld = (admin, lobbyId, sha256) => admin.call('world.consent', { lobbyId, sha256, allowed: true });
 

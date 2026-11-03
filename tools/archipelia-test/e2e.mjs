@@ -8,7 +8,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { launchHidden, readJson, ResultWatcher, sendCommand, writeConfig } from './game.mjs';
-import { consentUnlistedWorlds, createLobby, getLobby, lobbyFailureOf, sendRoomCommand, startLobbyServer, startSession, stopLobbyServer } from './lobby-host.mjs';
+import { consentUnlistedWorlds, createLobby, getLobby, lobbyFailureOf, roomPasswordOf, sendRoomCommand, startLobbyServer, startSession, stopLobbyServer } from './lobby-host.mjs';
 import { log, onCleanup, portIsFree, runCleanups, setLogFile, sleep } from './proc.mjs';
 import { prepareRunFolder } from './run-folder.mjs';
 import { roomCommand, startRoom, stopRoom } from './room-host.mjs';
@@ -262,8 +262,10 @@ const main = async () => {
   let notes = [];
   if (extras) {
     // a tracker client on the SoH slot sees the server side of what SoH is asked to do (check, deaths, goal)
+    // lobby mode: the room the lobby started has a password (server mode has none), read from the host side
+    const password = mode === 'lobby' ? await roomPasswordOf(lobbyHost.admin, lobbyInfo.id, join(work, 'archipelia-data')) : null;
     tracker = await phase('connect tracker', () => TrackerClient.connect({
-      url: `ws://127.0.0.1:${roomPort}`, game: 'Ship of Harkinian', name: slot, tags: ['Tracker', 'DeathLink'], version: engineJson.apVersion,
+      url: `ws://127.0.0.1:${roomPort}`, game: 'Ship of Harkinian', name: slot, tags: ['Tracker', 'DeathLink'], version: engineJson.apVersion, password,
     }));
     onCleanup('tracker client', () => tracker.close());
     notes = await runExtras({ watcher, commandPath, tracker, slot, hardDeadline, phase });

@@ -100,11 +100,19 @@ void SyncDeathLinkOption() {
     }
 }
 
-// Outgoing DeathLink: the edge of the game over state to "death start". That state is only entered when no fairy was
-// used. A death caused by a received DeathLink does not bounce back because ApClient shares the echo window.
+// Outgoing DeathLink: the first frame the game over state is in the death range. The player sets
+// GAMEOVER_DEATH_START and GameOver_Update moves it on to DEATH_WAIT_GROUND inside the same Play_Update, while this
+// hook (OnGameFrameUpdate, run at the end of the frame) only ever sees the later states, so START itself is never
+// visible here. A fairy revive uses the REVIVE_* states (>= 20) and is not a death. A death caused by a received
+// DeathLink does not bounce back because ApClient shares the echo window.
 void PollDeathOut() {
-    const bool dead = gPlayState != nullptr && gPlayState->gameOverCtx.state == GAMEOVER_DEATH_START;
-    if (dead && !sWasDead && CVarGetInteger(CVAR_AP_DEATH_LINK, 0) && Impl::InGame()) {
+    if (gPlayState == nullptr) {
+        sWasDead = false;
+        return;
+    }
+    const GameOverState state = static_cast<GameOverState>(gPlayState->gameOverCtx.state);
+    const bool dead = state >= GAMEOVER_DEATH_START && state <= GAMEOVER_DEATH_MENU;
+    if (dead && !sWasDead && CVarGetInteger(CVAR_AP_DEATH_LINK, 0)) {
         ApClient& client = ApClient::GetInstance();
         if (client.SendDeathLink(client.GetPlayerAlias(client.GetSlot()) + " was shipwrecked by King Harkinian.")) {
             Impl::Notify("", "Sending DeathLink", "");
@@ -145,6 +153,7 @@ void OnFrame() {
         sWasReady = false;
     }
     if (!Impl::InGame()) {
+        sWasDead = false; // a reloaded file starts alive
         return;
     }
     if (sNeedResync) {

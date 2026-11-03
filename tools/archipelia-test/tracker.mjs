@@ -23,14 +23,14 @@ export class TrackerClient {
   slot = 0;
 
   // Connects, requests the data package of `game`, authenticates as `name`. Rejects on refusal or after timeoutMs.
-  static async connect({ url, game, name, tags = ['Tracker'], version = '0.6.7', timeoutMs = 30000 }) {
+  static async connect({ url, game, name, tags = ['Tracker'], version = '0.6.7', timeoutMs = 30000, password = null }) {
     const client = new TrackerClient();
     const [major, minor, build] = version.split('.').map(Number);
-    await client.#open(url, { game, name, tags, version: { major, minor, build, class: 'Version' }, timeoutMs });
+    await client.#open(url, { game, name, tags, password, version: { major, minor, build, class: 'Version' }, timeoutMs });
     return client;
   }
 
-  #open(url, { game, name, tags, version, timeoutMs }) {
+  #open(url, { game, name, tags, password, version, timeoutMs }) {
     return new Promise((resolve, reject) => {
       const socket = new WebSocket(url);
       this.#socket = socket;
@@ -40,7 +40,7 @@ export class TrackerClient {
       socket.addEventListener('error', () => fail(new Error(`tracker: cannot connect to ${url}`)));
       socket.addEventListener('close', () => fail(new Error('tracker: the socket closed')));
       socket.addEventListener('message', (event) => {
-        for (const packet of JSON.parse(String(event.data))) this.#take(packet, { game, name, tags, version });
+        for (const packet of JSON.parse(String(event.data))) this.#take(packet, { game, name, tags, password, version });
       });
     });
   }
@@ -52,7 +52,7 @@ export class TrackerClient {
       case 'RoomInfo':
         this.#send({ cmd: 'GetDataPackage', games: [auth.game] });
         this.#send({
-          cmd: 'Connect', password: null, game: auth.game, name: auth.name, uuid: randomUUID(), version: auth.version,
+          cmd: 'Connect', password: auth.password ?? null, game: auth.game, name: auth.name, uuid: randomUUID(), version: auth.version,
           items_handling: 0, tags: auth.tags, slot_data: false,
         });
         break;
