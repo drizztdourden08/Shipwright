@@ -4,7 +4,7 @@
 //
 //   node tools/archipelia-test/e2e.mjs --mode lobby|server --build X:/archipelia-soh/x64/Release --work <scratch dir>
 //        [--item "Progressive Hookshot"] [--timeout 600] [--captures <dir>]
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { captureCommand, launchHidden, readJson, ResultWatcher, sendCommand, writeConfig } from './game.mjs';
@@ -13,6 +13,7 @@ import { log, onCleanup, portIsFree, runCleanups, setLogFile, sleep } from './pr
 import { prepareRunFolder } from './run-folder.mjs';
 import { roomCommand, startRoom, stopRoom } from './room-host.mjs';
 import { joinSecondGame, SECOND_GAME } from './second-game.mjs';
+import { checkProofs } from './proofs.mjs';
 import { runExtras } from './steps.mjs';
 import { TrackerClient } from './tracker.mjs';
 
@@ -26,7 +27,9 @@ const { values: opt } = parseArgs({
     item: { type: 'string', default: 'Progressive Hookshot' },
     timeout: { type: 'string', default: '600' },
     slot: { type: 'string', default: 'SoH1' },
-    preset: { type: 'string', default: 'Ship Beginner' },
+    preset: { type: 'string' },         // default Ship Beginner; none with --import-yaml (a preset would reset the imported values)
+    'file-select': { type: 'string', default: 'direct' }, // direct: the calls File Select ends in; human: controller presses only
+    'import-yaml': { type: 'string' },  // a player YAML (Archipelago template) imported into the Options state before the join
     'save-slot': { type: 'string', default: '1' },
     'display-name': { type: 'string', default: 'AutoTest' },
     archipelia: { type: 'string', default: 'X:/archipelia' },
@@ -46,7 +49,8 @@ const { values: opt } = parseArgs({
 
 const USAGE = 'usage: node e2e.mjs --mode lobby|server --build <folder with soh.exe> --work <scratch dir> [--item "Progressive Hookshot"] [--timeout 600]\n'
   + 'more: --slot SoH1 --preset "Ship Beginner" --save-slot 1 --archipelia X:/archipelia --engine-dir <bundle> --seed-zip <zip> --ap-dir <AP copy with oot_soh.apworld>\n'
-  + '      --room-port 38281 --rom-o2r <oot.o2r> --soh-o2r <soh.o2r> [--no-second-game] [--no-extras] [--captures <dir>]';
+  + '      --room-port 38281 --rom-o2r <oot.o2r> --soh-o2r <soh.o2r> [--no-second-game] [--no-extras] [--captures <dir>]\n'
+  + '      [--file-select direct|human] [--import-yaml <player YAML, e.g. the Archipelago template>]';
 
 if (opt.help || !['lobby', 'server'].includes(opt.mode ?? '') || !opt.build || !opt.work) {
   console.error(USAGE);
@@ -55,6 +59,15 @@ if (opt.help || !['lobby', 'server'].includes(opt.mode ?? '') || !opt.build || !
 
 if (opt.mode === 'server' && opt['second-game']) {
   console.error('--second-game needs lobby mode: server mode plays a pre-generated seed');
+  process.exit(2);
+}
+
+if (!['direct', 'human'].includes(opt['file-select'])) {
+  console.error('--file-select must be direct or human');
+  process.exit(2);
+}
+if (opt['import-yaml'] && !existsSync(resolve(opt['import-yaml']))) {
+  console.error(`--import-yaml: ${resolve(opt['import-yaml'])} does not exist`);
   process.exit(2);
 }
 
@@ -167,7 +180,9 @@ const main = async () => {
     lobby: { address: '', code: '', displayName: opt['display-name'] },
     server: { address: `127.0.0.1:${roomPort}`, password: '' },
     slot,
-    options: { preset: opt.preset, values: {} },
+    // with --import-yaml no preset unless asked for: ApplyPreset resets every value the import just set
+    options: { preset: opt.preset ?? (opt['import-yaml'] ? '' : 'Ship Beginner'), values: {} },
+    fileSelect: opt['file-select'],
     saveSlot: Number(opt['save-slot']),
     resultPath: fwd(resultPath),
     commandPath: fwd(commandPath),
@@ -176,6 +191,11 @@ const main = async () => {
     deathLink: extras, // the DeathLink tag, for the check of deaths in and out
   };
   if (captureDir) config.window = CAPTURE_WINDOW;
+  if (opt['import-yaml']) {
+    // the run folder is wiped by prepareRunFolder, so the copy lives there; SoH reads it at the join
+    copyFileSync(resolve(opt['import-yaml']), join(run, 'import-player.yaml'));
+    config.importYaml = fwd(join(run, 'import-player.yaml'));
+  }
 
   if (!(await portIsFree(roomPort))) throw new Error(`port ${roomPort} is in use (another room or lobby server is running?)`);
 
@@ -277,6 +297,10 @@ const main = async () => {
   const inGame = await phase('generate and enter game', () =>
     watcher.waitFor('stage in-game', (r) => r.stage === 'in-game', undefined, lobbyProbe));
 
+  // the autotest-only proofs (human File Select, template YAML import): the result must show them, or the run fails
+  const proofNotes = checkProofs(inGame, { fileSelect: opt['file-select'], importYaml: opt['import-yaml'] });
+  for (const line of proofNotes) log(line);
+
   const baselineGiven = given(inGame);
   const baselineHas = watched(inGame);
   if (baselineHas) log(`warning: "${item}" was already in the game before the send; a new given entry is required`);
@@ -318,7 +342,7 @@ const main = async () => {
     });
   }
 
-  let notes = [];
+  let notes = [...proofNotes];
   if (extras) {
     // a tracker client on the SoH slot sees the server side of what SoH is asked to do (check, deaths, goal)
     // lobby mode: the room the lobby started has a password (server mode has none), read from the host side
@@ -327,7 +351,7 @@ const main = async () => {
       url: `ws://127.0.0.1:${roomPort}`, game: 'Ship of Harkinian', name: slot, tags: ['Tracker', 'DeathLink'], version: engineJson.apVersion, password,
     }));
     onCleanup('tracker client', () => tracker.close());
-    notes = await runExtras({ watcher, commandPath, tracker, slot, hardDeadline, phase });
+    notes = [...notes, ...await runExtras({ watcher, commandPath, tracker, slot, hardDeadline, phase })];
   }
 
   const detail = final.watch?.[item]?.detail;

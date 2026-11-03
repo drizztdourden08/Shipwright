@@ -23,7 +23,9 @@ room) and receives an item in game, tested unattended. Two pieces make that poss
   "timeoutSeconds": 600,
   "watchItems": ["Progressive Hookshot"], // AP item names whose in-game effect the result reports
   "deathLink": true,                      // optional, default false: switch the DeathLink option (tag) on before connecting
-  "window": { "width": 1280, "height": 800 } // optional: window size (captures); default at most 640x480
+  "window": { "width": 1280, "height": 800 }, // optional: window size (captures); default at most 640x480
+  "fileSelect": "direct",                // optional: "direct" (default) | "human", see "File Select paths"
+  "importYaml": "C:/.../player.yaml"     // optional: a player YAML imported into the Options state before the join, see "Template YAML import"
 }
 ```
 
@@ -49,6 +51,13 @@ room) and receives an item in game, tested unattended. Two pieces make that poss
   "dying": false,                        // the game over state is not inactive right now
   "goalTriggered": false,                // the "goal" command called the bridge's goal function
   "actionError": null,                   // why check / die / goal could not be done (the harness fails at once)
+  "fileSelectPath": "direct",            // "direct" | "human": how the file was made
+  "fileCreated": true,                   // the file exists in saveSlot
+  "questType": "randomizer",             // quest of the created file (null before it exists)
+  "fileSelectStages": ["seedPrepared", "emptyFileSelected", "randomizerQuest", "startRandomizer", "nameConfirmed", "fileCreated", "confirmYes", "bound"], // human path only
+  "fileSelectPresses": 14,               // human path only: controller presses injected
+  "apBound": true,                       // human path only: ApSave bound the loaded file
+  "importYaml": { "ok": true, "applied": 31, "skipped": ["progression_balancing: ..."], "errors": [], "slot": "Player{number}", "game": "Ship of Harkinian" }, // only with importYaml in the config
   "captures": [                          // one entry per finished "capture" command, in order
     { "page": "lobby", "path": "C:/.../lobby-pending.png", "ok": true, "panel": "lobby", "width": 1280, "height": 800, "error": null }
   ],
@@ -107,12 +116,58 @@ An incoming DeathLink needs no command: with `deathLink: true` the bridge applie
 `deathKilled` when it was our own kill). Echo guard: `ApClient` shares one 10 s window between sent and received
 deaths, and ignores a Bounce whose `data.source` is its own slot name, so a death that came in is not sent back.
 
+## File Select paths (`fileSelect`)
+
+- **`direct`** (default, `Autotest/AutotestFileSelect.cpp`): on File Select's idle main menu, builds the seed with
+  `ApSeedBuilder::Build`, then performs the calls the screens end in (erase the slot, default name, Randomizer quest,
+  `Sram_InitSave`, then `FileChoose_LoadGame` through the select mode). Overwrites an occupied `saveSlot`.
+- **`human`** (`Autotest/AutotestFileSelectHuman.cpp`, board I-9 AC4): proves the path a player takes. Once the AP snapshot
+  is ready it calls the function the server panel's **Prepare seed** button calls (`ApSeedBuilder::Build`), and from then on
+  only presses buttons on controller 0. `ApFileSelect.cpp` keeps the prepared seed alive meanwhile, exactly as for a player;
+  the run checks `PendingSeedIsActive()` before Start Randomizer. The press is added to controller 0's input for one frame
+  at the top of `FileChoose_Main` (`OnFileChooseMain`, after the pad read, before the menu reads `press`/`rel.stick`), the
+  same technique as the death menu's A press. One press per 4 frames (File Select runs at 20 Hz), each chosen from what
+  the menu shows (`menuMode`, `configMode`, `selectMode`, cursors), never from a timer alone:
+
+  | Screen | Press |
+  |---|---|
+  | main menu, cursor not on `saveSlot` | stick down / up |
+  | main menu, cursor on the empty file | A (opens the quest menu) |
+  | quest menu, Randomizer not shown | stick right (at most 8 times) |
+  | quest menu, Randomizer shown | A |
+  | randomizer menu | stick up if not on Start Randomizer, then A |
+  | name entry (default name "Link") | START (cursor to END), A on END (the game runs `Sram_InitSave`) |
+  | main menu, cursor on the new file | A |
+  | confirm screen ("Yes" selected) | A (`FileChoose_LoadGame`) |
+
+  Deviations, all things a player does elsewhere: the boot CVar `gEnhancements.LinkDefaultName = 1` (the game's own
+  "default name" option, so the name entry starts with "Link"); the one-time preset modal of Start Randomizer is dismissed
+  the way its "Got it, just let me play!" button does it (an ImGui modal takes no controller press). The run needs an
+  empty `saveSlot` (the harness run folder is fresh). It fails with a clear error when the slot is occupied, the Randomizer
+  quest never shows, the seed is no longer pending at Start Randomizer, a menu state does not change for 400 frames (20 s),
+  the created file is not a Randomizer file (`questType`), or the loaded file is not bound by ApSave within 200 frames
+  (`apBound`). `fileCreated`, `questType`, `fileSelectStages`, `fileSelectPresses` and `apBound` report the stages.
+
+## Template YAML import (`importYaml`)
+
+Board I-13 AC3. At the first frame, before the preset and `options.values` (which therefore still win) and before joining,
+`Autotest/AutotestImportYaml.cpp` reads the file as it is (a UTF-8 BOM stays in the text; the parser has to handle it), runs
+`ParsePlayerYaml` on it against the schema that ships with the build, and applies the result with
+`OptionsState::ImportYamlText`, the call of the Options page's Import YAML button (values replaced; the slot name too, but
+`slot` of the config is set after and wins). The documented behaviour of `ParsePlayerYaml` applies: a weighted option
+`option: {value: weight}` takes the value with the highest weight (the first on a tie); `random` and `random-*` values,
+options without a row (`start_inventory` ...), other games' sections and `requires`/`triggers` are left out. Result
+`importYaml`: `ok`, `applied` (options of the game section that were taken), `skipped` (the parser's warnings, one line each),
+`errors` (why the import failed: an unreadable file, a parse error, a wrong game), plus the file's `slot` and `game`. A failed
+import ends the run (stage `failed`). With the harness, give no preset (`--preset`), because a preset resets every value first.
+
 ## Flow inside SoH (autotest)
 
 1. Boot straight past the title (existing boot-sequence CVars), audio muted, window small.
-2. Apply `options`, set the slot CVar, select the mode, and join: `LobbyMode::Start(...)` or Server-mode Connect.
+2. Import `importYaml` when given, apply `options`, set the slot CVar, select the mode, and join: `LobbyMode::Start(...)` or
+   Server-mode Connect.
 3. On seed ready: create a Randomizer file in `saveSlot` from the built seed and load it into gameplay (the same path
-   File Select uses), so ApSave binds it and the bridge runs.
+   File Select uses; see File Select paths), so ApSave binds it and the bridge runs.
 4. Report every received item, whether it was given, and the `watchItems` state from the save context.
 5. Do the action commands (`check`, `die`, `goal`) on request and report their effect (see Commands).
 6. Capture Archipelia pages to PNG on request (see Captures).
@@ -153,3 +208,9 @@ Archipelago network protocol, so it needs no admin API or console parsing and wo
    `deathApplied` are true. Echo guard: no `DeathLink` Bounce with the slot as source may follow within 4 s.
 4. **Goal**: command `goal`; pass when `goalTriggered` is true and the tracker reads ClientStatus 30 (goal) from the data
    storage key (or a `PrintJSON` of type `Goal` for the slot).
+
+**Proofs** (`--file-select human`, `--import-yaml <file>`): both pass through to the config (`fileSelect`, `importYaml`; the YAML is
+copied into the run folder as `import-player.yaml`, and the default preset is dropped when a YAML is imported). Once the stage is
+`in-game`, `proofs.mjs` checks the result: `fileSelectPath: "human"`, `fileCreated`, `questType: "randomizer"`, `apBound`, and
+`importYaml.ok` with no `errors`; any miss fails the run with the reason. The summary notes list the presses and stages, the number
+of applied options and each skipped line.

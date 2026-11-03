@@ -8,6 +8,7 @@ described in `docs/archipelia/AUTOTEST.md` (config, `result.json`, `command.json
 ```text
 node tools/archipelia-test/e2e.mjs --mode lobby|server --build X:/archipelia-soh/x64/Release --work <scratch dir>
      [--item "Progressive Hookshot"] [--timeout 600] [--no-second-game] [--no-extras] [--captures <dir>]
+     [--file-select direct|human] [--import-yaml <player YAML>]
 ```
 
 Exit code 0 is PASS, 1 is FAIL. Nothing appears on the user's screen and no process is left running.
@@ -63,6 +64,22 @@ SoH through `command.json` (`check`, `die`, `goal`; the config has `deathLink: t
 
 The action commands exist only in autotest mode (`Autotest/AutotestActions.cpp`); see `docs/archipelia/AUTOTEST.md`.
 
+### Proofs (`--file-select human`, `--import-yaml <file>`)
+
+Two autotest-only checks of paths a player takes (config `fileSelect`, `importYaml`; details in `docs/archipelia/AUTOTEST.md`):
+
+- **`--file-select human`** (default `direct`; board I-9 AC4): SoH calls the Prepare seed function, then drives File Select with
+  injected controller 0 presses only (empty file, Randomizer quest, Start Randomizer, name entry "Link" with END, open the new
+  file, Yes). The run fails unless `result.json` shows `fileSelectPath: "human"`, `fileCreated: true`, `questType: "randomizer"`
+  and `apBound: true`; the summary lists the number of presses and the stages.
+- **`--import-yaml <file>`** (board I-13 AC3): the file (for example the Archipelago 0.6.7 template of the world, which starts with
+  a BOM and uses weighted options and `random` values) is copied into the run folder as `import-player.yaml`; SoH runs
+  `ParsePlayerYaml` on it against the shipped schema and applies it to the Options state before joining. No default preset is
+  applied then (it would reset the imported values) unless `--preset` is given. The run fails unless `importYaml.ok` is true with
+  no `errors`; the summary lists `applied` and every `skipped` line.
+
+Both can be combined. The checks live in `proofs.mjs`.
+
 ### Captures (`--captures <dir>`)
 
 Screenshots of SoH's Archipelia UI without anyone's desktop: SoH grabs its own rendered frame (DirectX 11 back buffer,
@@ -93,8 +110,10 @@ Admin messages used (all `{type, seq, ...}` on `/archipelia/admin`): `admin.hell
 | `--second-game` / `--no-second-game` | on in lobby mode, not available in server mode |
 | `--extras` / `--no-extras` | on: check out, DeathLink in and out, goal after the item |
 | `--captures <dir>` | off: PNG screenshots of the Archipelia pages into `<dir>` (see below) |
+| `--file-select direct\|human` | `direct`: the calls File Select ends in; `human`: controller presses only (see Proofs) |
+| `--import-yaml <file>` | off: a player YAML imported into the Options state before the join (see Proofs) |
 | `--slot` | `SoH1` (in server mode it must be a slot of the seed) |
-| `--preset` | `Ship Beginner` (goes to the autotest config `options.preset`) |
+| `--preset` | `Ship Beginner` (goes to the autotest config `options.preset`); none when `--import-yaml` is given |
 | `--save-slot`, `--display-name` | `1`, `AutoTest` |
 | `--archipelia` | `X:/archipelia` |
 | `--engine-dir` | `<archipelia>/tooling/engine-bundle/dist/ap-0.6.7_py-3.12.14_win32-x64` |
@@ -111,5 +130,5 @@ Admin messages used (all `{type, seq, ...}` on `/archipelia/admin`): `admin.hell
 ## Modules
 
 `e2e.mjs` (flow and report), `lobby-host.mjs` (server and admin client), `room-host.mjs` (MultiServer), `game.mjs` (launch and result
-polling, commands), `second-game.mjs` (second player), `tracker.mjs` (Archipelago tracker client), `steps.mjs` (extras),
+polling, commands), `second-game.mjs` (second player), `tracker.mjs` (Archipelago tracker client), `steps.mjs` (extras), `proofs.mjs` (the two proofs),
 `run-folder.mjs`, `proc.mjs` (children, ports, cleanup), `hidden-desktop.ps1` (the launcher; prints `PID n`, `EXIT code`).

@@ -8,7 +8,10 @@
 //   Autotest.cpp            ShipInit entry, boot CVars (title skip, mute, small window), join, stage machine, result
 //                           and command timers, timeout, exit
 //   AutotestConfig.cpp      config file parsing, file helpers
-//   AutotestFileSelect.cpp  new Randomizer file in saveSlot from the built seed, then load it (File Select path)
+//   AutotestFileSelect.cpp  new Randomizer file in saveSlot from the built seed, then load it (File Select, direct)
+//   AutotestFileSelectHuman.cpp  the same through controller presses only ("fileSelect": "human")
+//   AutotestLobbyFailure.cpp  lobby generation failure that the host does not retry
+//   AutotestImportYaml.cpp  "importYaml": ParsePlayerYaml on a template file, applied to the Options state
 //   AutotestResult.cpp      received-item tap on the AP bridge, watch items, result JSON
 //   AutotestActions.cpp     commands that exercise the bridge: check, die, goal; DeathLink tap and death bookkeeping
 //   AutotestCapture.cpp     "capture" command: open an Archipelia page, grab the rendered frame, write a PNG
@@ -48,6 +51,8 @@ struct Config {
     bool deathLink = false;          // switch the DeathLink option (tag) on before the connection is made
     int windowWidth = 0;             // "window": {"width", "height"}; 0 = at most 640x480 (the default small window)
     int windowHeight = 0;
+    std::string fileSelect = "direct"; // "direct" (calls) | "human" (controller presses only)
+    std::filesystem::path importYaml;  // player YAML imported into the Options state before the join; empty = none
 };
 
 // ---- AutotestConfig.cpp
@@ -62,12 +67,37 @@ bool ReadTextFile(const std::filesystem::path& file, std::string* text);
 // it fails while the harness has the file open). Returns false, after logging, when it gave up; the temp file is gone.
 bool WriteFileAtomic(const std::filesystem::path& file, const std::string& text);
 
+// ---- AutotestLobbyFailure.cpp
+// Non-empty once a lobby generation failure stayed unanswered for 15 s (lobby mode, join started); the run then fails.
+std::string GenerationFailureText(bool lobbyJoined);
+
 // ---- AutotestFileSelect.cpp
 // Registers the OnFileChooseMain hook that, once the AP snapshot is ready, builds the seed, creates a Randomizer file
-// in `saveSlot` (1..3) and loads it. Call once.
-void InstallFileSelect(int saveSlot);
-bool FileCreated();             // the file was created and FileChoose_LoadGame was armed
+// in `saveSlot` (1..3) and loads it. Call once. `human`: the AutotestFileSelectHuman.cpp path instead (Prepare seed, then
+// controller presses only).
+void InstallFileSelect(int saveSlot, bool human);
+bool FileCreated();             // the file was created (direct: and FileChoose_LoadGame was armed)
 const std::string& FileError(); // why building the seed or creating the file failed, empty otherwise
+// Every frame (Autotest.cpp OnFrame): the human path checks that the loaded file is bound to the AP seed.
+void TickFileSelect();
+// {"fileSelectPath", "fileCreated", "questType", and for the human path "fileSelectStages", "fileSelectPresses",
+// "apBound"}, merged into the result by BuildResult.
+Json FileSelectResult();
+
+// ---- AutotestFileSelectHuman.cpp (called by AutotestFileSelect.cpp)
+void InstallHumanFileSelect(int saveSlot);
+bool HumanFileCreated();
+const std::string& HumanFileError();
+void TickHumanFileSelect();
+Json HumanFileSelectResult();
+
+// ---- AutotestImportYaml.cpp
+// Runs ParsePlayerYaml on config.importYaml against the shipped schema and applies the result to the Options state (the
+// Import YAML button's path, OptionsState::ImportYamlText). Called once at the join, before the preset and values.
+// Returns false (and sets `error`) when the import is not ok. The outcome goes to the result as "importYaml".
+bool RunImportYaml(const Config& config, std::string* error);
+// {"importYaml": {ok, applied, skipped: [...], errors: [...]}}, or an empty object when no import was asked for.
+Json ImportYamlResult();
 
 // ---- AutotestResult.cpp
 // Wraps ApBridgeCallbacks::onItemsReceived to record every item the server sends. Safe to call every frame: it does

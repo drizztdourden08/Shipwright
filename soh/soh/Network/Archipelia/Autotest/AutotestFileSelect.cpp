@@ -1,9 +1,8 @@
 // Archipelia autotest: new Randomizer file from the AP seed, then into gameplay (AUTOTEST.md, flow step 3).
 //
-// Why a direct path and not simulated button presses: File Select reads input from the controller every frame, and a
-// human creates the file through four screens (quest menu, randomizer menu, preset modal, name entry). Faking that
-// input is fragile (timers, fades, the ImGui preset modal). Instead this file performs the exact calls those screens
-// end in, on the live FileChooseContext, from the OnFileChooseMain hook (it runs at the top of FileChoose_Main, before
+// The direct path ("fileSelect": "direct", the default); AutotestFileSelectHuman.cpp is the one that only presses
+// buttons. A human creates the file through four screens (quest menu, randomizer menu, preset modal, name entry); this
+// file performs the exact calls those screens end in, on the live FileChooseContext, from the OnFileChooseMain hook (it runs at the top of FileChoose_Main, before
 // the menu update functions):
 //
 //   1. ApSeedBuilder::Build(snapshot)       what the "Prepare seed" button does; sets SetSpoilerLoaded(true). It runs
@@ -128,17 +127,45 @@ void OnFileChooseMain(void* gameState) {
 
 } // namespace
 
-void InstallFileSelect(int saveSlot) {
+namespace {
+bool sHuman = false;
+} // namespace
+
+void InstallFileSelect(int saveSlot, bool human) {
+    sHuman = human;
+    if (human) {
+        InstallHumanFileSelect(saveSlot);
+        return;
+    }
     sSlotIndex = saveSlot - 1;
     GameInteractor::Instance->RegisterGameHook<GameInteractor::OnFileChooseMain>(OnFileChooseMain);
 }
 
 bool FileCreated() {
-    return sCreated;
+    return sHuman ? HumanFileCreated() : sCreated;
 }
 
 const std::string& FileError() {
-    return sError;
+    return sHuman ? HumanFileError() : sError;
+}
+
+void TickFileSelect() {
+    if (sHuman) {
+        TickHumanFileSelect();
+    }
+}
+
+Json FileSelectResult() {
+    if (sHuman) {
+        Json result = HumanFileSelectResult();
+        result["fileSelectPath"] = "human";
+        return result;
+    }
+    Json result = Json::object();
+    result["fileSelectPath"] = "direct";
+    result["fileCreated"] = sCreated;
+    result["questType"] = sCreated ? Json("randomizer") : Json(nullptr);
+    return result;
 }
 
 } // namespace Archipelia::Autotest

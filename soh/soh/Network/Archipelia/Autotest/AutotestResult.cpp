@@ -168,6 +168,14 @@ Json BuildResult(const Config& config) {
     for (const auto& entry : actions.items()) {
         result[entry.key()] = entry.value();
     }
+    const Json fileSelect = FileSelectResult();
+    for (const auto& entry : fileSelect.items()) {
+        result[entry.key()] = entry.value();
+    }
+    const Json importYaml = ImportYamlResult();
+    for (const auto& entry : importYaml.items()) {
+        result[entry.key()] = entry.value();
+    }
     return result;
 }
 

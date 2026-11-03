@@ -1,17 +1,15 @@
 // Archipelia autotest: entry point and driver (docs/archipelia/AUTOTEST.md, "Flow inside SoH").
-//
-// Registered with RegisterShipInitFunc, so it runs once at boot (ShipInit::InitAll, before the first game state).
-// Without ARCHIPELIA_AUTOTEST it returns at once and nothing else in Autotest/ runs.
+// RegisterShipInitFunc runs it once at boot; without ARCHIPELIA_AUTOTEST it returns at once and nothing else here runs.
 //
 // Flow:
 //   boot   CVars for this process only: BootSequence = File Select (CustomLogoTitle.cpp skips the logos and the title
 //          and goes straight to FileChoose_Init), Volume.Master = 0, DebugEnabled = 0 (no debug save / map select
-//          for file 1). First frame: windowed, at most 640x480 (or the config's
-//          "window" size, for captures). The CVars are never saved by this code; other code
-//          that saves CVars writes them to the run folder's shipofharkinian.json, which the harness owns.
-//   join   first frame: OptionsState preset + values, slot name, then LobbyMode::Start (lobby) or
-//          ArchipeliaService Server mode + Connect (server).
-//   file   AutotestFileSelect.cpp, as soon as File Select's main menu is idle and the AP snapshot is ready.
+//          for file 1). First frame: windowed, at most 640x480 (or the config's "window" size, for captures). The CVars
+//          are never saved by this code; other code that saves CVars writes them to the harness-owned run folder.
+//   join   first frame: importYaml (AutotestImportYaml.cpp), OptionsState preset + values, slot name, then
+//          LobbyMode::Start (lobby) or ArchipeliaService Server mode + Connect (server).
+//   file   AutotestFileSelect.cpp, as soon as File Select's main menu is idle and the AP snapshot is ready; with
+//          "fileSelect": "human" AutotestFileSelectHuman.cpp instead (Prepare seed, then controller presses only).
 //   report every frame the stage is recomputed; the result file is written on every stage change and once per second
 //          (ReplaceFile: temp file + replace, retried while the harness holds the file). The command file is polled once per second.
 //   capture "capture" command: AutotestCapture.cpp shows an Archipelia page and writes the rendered frame as a PNG.
@@ -123,6 +121,10 @@ void ApplyBootCVars() {
     CVarSetInteger(CVAR_SETTING("Volume.Master"), 0);
     ShipInit::Init(CVAR_SETTING("Volume.Master")); // AudioSettings refreshes its cached master volume
     CVarSetInteger(CVAR_DEVELOPER_TOOLS("DebugEnabled"), 0); // read live by Ship_QuestDebugEnabled
+    if (sConfig.fileSelect == "human") {
+        // the game's own "default name" option: the name entry then starts with "Link" (AutotestFileSelectHuman.cpp)
+        CVarSetInteger(CVAR_ENHANCEMENT("LinkDefaultName"), 1);
+    }
     if (sConfig.deathLink) {
         // ApClient::Connect reads it for the DeathLink tag; ApGameBridge sends and applies deaths only while it is on
         CVarSetInteger(CVAR_AP_DEATH_LINK, 1);
@@ -157,6 +159,10 @@ void Join() {
         return;
     }
     std::string message;
+    if (!RunImportYaml(sConfig, &message)) { // first: the preset and values below win over the file
+        Fail(message);
+        return;
+    }
     if (!sConfig.preset.empty() && !options.ApplyPreset(sConfig.preset, message)) {
         Fail(message);
         return;
@@ -194,43 +200,12 @@ void Join() {
                 sConfig.slot);
 }
 
-// ---- Stage ----------------------------------------------------------------------------------------------------------
-
-// A failed generation does not end the lobby session (the host may start again and lobby.started still follows), so
-// the autotest gives it a grace period: when LobbyView::lastFailure stays set and no lobby.started follows within
-// this long, the run fails with the server's reason. A new failure text restarts the wait.
-constexpr std::chrono::seconds kGenerationRetryWait{ 15 };
-bool sGenerationFailureSeen = false;
-std::string sGenerationFailureText;
-Clock::time_point sGenerationFailureAt;
-
-std::string GenerationFailureText() {
-    if (sConfig.mode != "lobby" || !sJoinStarted) {
-        return std::string();
-    }
-    const Lobby::LobbyView view = LobbyMode::State();
-    if (!view.lastFailure || view.phase == Lobby::LobbyPhase::Started) {
-        sGenerationFailureSeen = false;
-        return std::string();
-    }
-    const Clock::time_point now = Clock::now();
-    if (!sGenerationFailureSeen || sGenerationFailureText != view.lastFailure->message) {
-        sGenerationFailureSeen = true;
-        sGenerationFailureText = view.lastFailure->message;
-        sGenerationFailureAt = now;
-        return std::string();
-    }
-    if (now - sGenerationFailureAt < kGenerationRetryWait) {
-        return std::string();
-    }
-    return "the lobby failed to start the room and the host did not try again within 15 s: " + sGenerationFailureText;
-}
 
 std::string FailureText() {
     if (!FileError().empty()) {
         return FileError();
     }
-    const std::string generation = GenerationFailureText();
+    const std::string generation = GenerationFailureText(sConfig.mode == "lobby" && sJoinStarted);
     if (!generation.empty()) {
         return generation;
     }
@@ -370,6 +345,7 @@ void OnFrame() {
     }
     InstallReceivedTap();
     TickActions();
+    TickFileSelect();
     TickCapture();
     UpdateStage();
 
@@ -409,7 +385,7 @@ void InitAutotest() {
     }
     ApplyBootCVars();
     if (sConfigOk) {
-        InstallFileSelect(sConfig.saveSlot);
+        InstallFileSelect(sConfig.saveSlot, sConfig.fileSelect == "human");
     }
     GameInteractor::Instance->RegisterGameHook<GameInteractor::OnGameFrameUpdate>(OnFrame);
     InstallDeathMenuHook();

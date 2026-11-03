@@ -144,6 +144,11 @@ bool LoadConfig(const std::filesystem::path& file, Config* config, std::string* 
     config->timeoutSeconds = IntAt(root, "timeoutSeconds", 600);
     const auto deathLink = root.find("deathLink");
     config->deathLink = deathLink != root.end() && deathLink->is_boolean() && deathLink->get<bool>();
+    config->fileSelect = StringAt(root, "fileSelect", "direct");
+    const std::string importYaml = StringAt(root, "importYaml");
+    if (!importYaml.empty()) {
+        config->importYaml = Utf8Path(importYaml);
+    }
     const Json window = root.value("window", Json::object());
     config->windowWidth = IntAt(window, "width", 0);
     config->windowHeight = IntAt(window, "height", 0);
@@ -170,6 +175,9 @@ bool LoadConfig(const std::filesystem::path& file, Config* config, std::string* 
     }
     if (config->mode == "server" && config->serverAddress.empty()) {
         return Fail(error, "server.address is required in server mode");
+    }
+    if (config->fileSelect != "direct" && config->fileSelect != "human") {
+        return Fail(error, "fileSelect must be \"direct\" or \"human\", not \"" + config->fileSelect + "\"");
     }
     if (config->saveSlot < 1 || config->saveSlot > 3) {
         return Fail(error, "saveSlot must be 1, 2 or 3");
