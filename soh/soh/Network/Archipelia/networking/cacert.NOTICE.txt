@@ -1,0 +1,11 @@
+cacert.pem: Mozilla CA certificate bundle
+
+Source:   https://curl.se/ca/cacert-2026-10-20.pem (the bundle curl publishes at https://curl.se/docs/caextract.html,
+          extracted from Mozilla's certdata.txt with mk-ca-bundle.pl 1.35, certificate data as of 2026-10-20)
+SHA-256:  796f1389bfea13c0ed78f663b765baaff54a508e5483786bd6ece73c5e3e3cbe (matches the .sha256 file published by curl.se)
+Licence:  Mozilla Public License 2.0 (https://www.mozilla.org/MPL/2.0/). The file is an unmodified copy and carries
+          no further notices. The MPL applies to this file only, not to the rest of the game.
+Use:      TLS certificate store for wss:// connections to Archipelago servers. ApClient passes networking/cacert.pem
+          to wswrap. When the file is missing the client falls back to the operating system certificate store.
+Update:   download a newer dated bundle, verify it against the .sha256 file next to it on curl.se, replace
+          cacert.pem and update this notice.

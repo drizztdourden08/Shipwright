@@ -1,6 +1,24 @@
 #include "ArchipeliaService.h"
 
+#include <libultraship/bridge/consolevariablebridge.h>
+#include <ship/Context.h>
+#include <ship/window/Window.h>
+
+#include "soh/Network/Archipelia/Archipelago/ApClient.h"
+#include "soh/Network/Archipelia/Options/ApCVars.h"
+
 namespace Archipelia {
+
+namespace {
+std::string GetString(const char* cvar, const char* fallback) {
+    return CVarGetString(cvar, fallback);
+}
+
+void SetString(const char* cvar, const std::string& value) {
+    CVarSetString(cvar, value.c_str());
+    Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
+}
+} // namespace
 
 ArchipeliaService& ArchipeliaService::GetInstance() {
     static ArchipeliaService instance;
@@ -8,7 +26,23 @@ ArchipeliaService& ArchipeliaService::GetInstance() {
 }
 
 Status ArchipeliaService::GetStatus() const {
-    return mStatus;
+    if (mMode != ConnectionMode::Server) {
+        return mStatus;
+    }
+    const ApClient& client = ApClient::GetInstance();
+    switch (client.GetState()) {
+        case ApState::Connecting:
+            return Status::Connecting;
+        case ApState::SlotConnected:
+        case ApState::Ready:
+            return Status::Connected;
+        case ApState::Failed:
+            return Status::Failed;
+        case ApState::Disconnected:
+        default:
+            // Connect() refused its arguments: nothing was started, but the error tells why
+            return client.GetError().empty() ? Status::Disconnected : Status::Failed;
+    }
 }
 
 ConnectionMode ArchipeliaService::GetMode() const {
@@ -16,15 +50,56 @@ ConnectionMode ArchipeliaService::GetMode() const {
 }
 
 void ArchipeliaService::SetMode(ConnectionMode mode) {
+    if (mode == mMode) {
+        return;
+    }
+    Disconnect();
     mMode = mode;
 }
 
 void ArchipeliaService::Connect() {
-    // Intentionally a no-op: networking is not implemented yet.
+    if (mMode == ConnectionMode::Server) {
+        ApClient::GetInstance().Connect(GetAddress(), GetSlotName(), GetPassword());
+    }
+    // Lobby mode: networking is not implemented yet.
 }
 
 void ArchipeliaService::Disconnect() {
-    // Intentionally a no-op: networking is not implemented yet.
+    if (mMode == ConnectionMode::Server) {
+        ApClient::GetInstance().Disconnect();
+    }
+}
+
+std::string ArchipeliaService::GetAddress() const {
+    return GetString(CVAR_AP_SERVER_ADDRESS, AP_DEFAULT_SERVER_ADDRESS);
+}
+
+void ArchipeliaService::SetAddress(const std::string& address) {
+    SetString(CVAR_AP_SERVER_ADDRESS, address);
+}
+
+std::string ArchipeliaService::GetSlotName() const {
+    return GetString(CVAR_AP_SLOT_NAME, "");
+}
+
+void ArchipeliaService::SetSlotName(const std::string& slotName) {
+    SetString(CVAR_AP_SLOT_NAME, slotName);
+}
+
+std::string ArchipeliaService::GetPassword() const {
+    return GetString(CVAR_AP_PASSWORD, "");
+}
+
+void ArchipeliaService::SetPassword(const std::string& password) {
+    SetString(CVAR_AP_PASSWORD, password);
+}
+
+std::string ArchipeliaService::GetLastError() const {
+    return mMode == ConnectionMode::Server ? ApClient::GetInstance().GetError() : std::string();
+}
+
+bool ArchipeliaService::IsSnapshotReady() const {
+    return mMode == ConnectionMode::Server && ApClient::GetInstance().IsSnapshotReady();
 }
 
 } // namespace Archipelia
