@@ -7,7 +7,7 @@ described in `docs/archipelia/AUTOTEST.md` (config, `result.json`, `command.json
 
 ```text
 node tools/archipelia-test/e2e.mjs --mode lobby|server --build X:/archipelia-soh/x64/Release --work <scratch dir>
-     [--item "Progressive Hookshot"] [--timeout 600]
+     [--item "Progressive Hookshot"] [--timeout 600] [--no-second-game] [--no-extras]
 ```
 
 Exit code 0 is PASS, 1 is FAIL. Nothing appears on the user's screen and no process is left running.
@@ -31,9 +31,35 @@ Exit code 0 is PASS, 1 is FAIL. Nothing appears on the user's screen and no proc
    (`lobby.get`), consents to every world with `trust.level === 'unlisted'` and no consent yet (`world.consent {lobbyId, sha256, allowed: true}`;
    an unlisted world's slot is not ready until the host allows it), starts the session
    (`lobby.start`), waits for `in-game`, then sends `/send <slot> <item>` with `room.command`. Server: waits for `in-game`, then writes
-   the same line to the MultiServer stdin. It waits for `watch[item].has === true` (or a new `received` entry with `given: true`),
-   writes `{"cmd":"quit"}`, waits for the exit (killed after 60 s), stops the servers by pid tree, and closes the desktop.
-5. Prints PASS or FAIL, harness phase timings, the time SoH spent in each stage, and the final `result.json`.
+   the same line to the MultiServer stdin. It waits for `watch[item].has === true` (or a new `received` entry with `given: true`).
+5. **Extras** (unless `--no-extras`, see below): check out, DeathLink out and in, goal.
+6. Writes `{"cmd":"quit"}`, waits for the exit (killed after 60 s), stops the servers by pid tree, and closes the desktop.
+7. Prints PASS or FAIL, harness phase timings, the extras' notes, the time SoH spent in each stage, and the final `result.json`.
+
+### Second game (`--second-game`, default in lobby mode)
+
+Before SoH starts, a second player joins the lobby so the generated room holds two games. The joiner is Archipelia's fake lobby
+client (`createFakeClient` and `connectWebSocket`, imported from `<archipelia>/packages/lobby-protocol/dist/testing.js`; run
+`node scripts/build.mjs` there if `dist` is missing). `second-game.mjs` writes the script (hello without worlds, YAML upload,
+ready). The game is **ChecksFinder** (`Second1`), a tiny world in the 0.6.7 engine bundle's `official` folder, so no apworld is
+uploaded and nothing needs consent; Clique is not in that bundle. The lobby's `allowedGames` then lists both games. The harness waits
+until `lobby.get` shows the slot `ok`. Server mode has no second game (`--second-game` there is an error; the seed is pre-generated).
+
+### Extras (check, DeathLink, goal)
+
+After the item arrives, a tracker client (`tracker.mjs`) joins the room on the SoH slot with tags `Tracker` and `DeathLink` and
+`items_handling 0`. It is plain WebSocket JSON (Archipelago network protocol), chosen over the admin API or the room console
+because it reads the server's own state the same way in lobby and server mode and needs no output parsing. Then `steps.mjs` drives
+SoH through `command.json` (`check`, `die`, `goal`; the config has `deathLink: true`) and checks the server side:
+
+| Step | SoH does | The harness checks |
+|---|---|---|
+| check out | collects a Kokiri Forest chest (Mido's house chests, else the Kokiri Sword chest) with `SetCheckStatus(RCSHOW_COLLECTED)`, the call every pickup ends in | `checkCollected` set, the name in `checksSentNames`, and in the tracker's `checked_locations` (not there before) |
+| DeathLink out | sets health to 0; the bridge sends the Bounce | `deathKilled`, a `DeathLink` Bounce with `data.source` = the slot at the tracker, then `dying: false` |
+| DeathLink in | applies the death of a received Bounce | the tracker sends a `DeathLink` Bounce (source `e2e-harness`); `deathReceived` and `deathApplied`; echo guard: no Bounce from the slot within 4 s |
+| goal | calls `ApGameBridge::Impl::ReachGoal()`, as the Ganon trigger does | `goalTriggered`, and ClientStatus 30 in `_read_client_status_<team>_<slot>` (or a `PrintJSON` `Goal` line) |
+
+The action commands exist only in autotest mode (`Autotest/AutotestActions.cpp`); see `docs/archipelia/AUTOTEST.md`.
 
 Admin messages used (all `{type, seq, ...}` on `/archipelia/admin`): `admin.hello`, `lobby.create`, `lobby.get`, `world.consent`, `lobby.start`, `room.command`,
 `room.stop`, `lobby.close`.
@@ -47,6 +73,8 @@ Admin messages used (all `{type, seq, ...}` on `/archipelia/admin`): `admin.hell
 | `--work <folder>` | required, wiped parts: `run/` only; everything else is overwritten |
 | `--item` | `Progressive Hookshot` |
 | `--timeout` | `600` seconds, for the whole run |
+| `--second-game` / `--no-second-game` | on in lobby mode, not available in server mode |
+| `--extras` / `--no-extras` | on: check out, DeathLink in and out, goal after the item |
 | `--slot` | `SoH1` (in server mode it must be a slot of the seed) |
 | `--preset` | `Ship Beginner` (goes to the autotest config `options.preset`) |
 | `--save-slot`, `--display-name` | `1`, `AutoTest` |
@@ -65,4 +93,5 @@ Admin messages used (all `{type, seq, ...}` on `/archipelia/admin`): `admin.hell
 ## Modules
 
 `e2e.mjs` (flow and report), `lobby-host.mjs` (server and admin client), `room-host.mjs` (MultiServer), `game.mjs` (launch and result
-polling), `run-folder.mjs`, `proc.mjs` (children, ports, cleanup), `hidden-desktop.ps1` (the launcher; prints `PID n`, `EXIT code`).
+polling, commands), `second-game.mjs` (second player), `tracker.mjs` (Archipelago tracker client), `steps.mjs` (extras),
+`run-folder.mjs`, `proc.mjs` (children, ports, cleanup), `hidden-desktop.ps1` (the launcher; prints `PID n`, `EXIT code`).

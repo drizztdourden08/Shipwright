@@ -82,6 +82,8 @@ bool LoadConfig(const std::filesystem::path& file, Config* config, std::string* 
     config->resultPath = Utf8Path(StringAt(root, "resultPath"));
     config->commandPath = Utf8Path(StringAt(root, "commandPath"));
     config->timeoutSeconds = IntAt(root, "timeoutSeconds", 600);
+    const auto deathLink = root.find("deathLink");
+    config->deathLink = deathLink != root.end() && deathLink->is_boolean() && deathLink->get<bool>();
     if (root.contains("watchItems") && root["watchItems"].is_array()) {
         for (const Json& item : root["watchItems"]) {
             if (item.is_string()) {

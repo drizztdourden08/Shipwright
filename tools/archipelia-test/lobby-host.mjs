@@ -130,15 +130,15 @@ const readToken = async (dataDir) => {
   throw new Error(`the admin token ${file} did not appear`);
 };
 
-// Creates an open-admission lobby for Ship of Harkinian on engine 0.6.7 and returns { id, code }.
-export const createLobby = async (admin, { engine, roomPort, name = 'Autotest' }) => {
+// Creates an open-admission lobby on engine 0.6.7 for the allowed games and returns { id, code }.
+export const createLobby = async (admin, { engine, roomPort, name = 'Autotest', allowedGames = ['Ship of Harkinian'] }) => {
   const lobby = await admin.call('lobby.create', {
     name,
     engine,
     options: {
       admission: 'open',
       allowUnlisted: true,
-      allowedGames: ['Ship of Harkinian'],
+      allowedGames,
       room: { kind: 'local', port: roomPort },
     },
   });

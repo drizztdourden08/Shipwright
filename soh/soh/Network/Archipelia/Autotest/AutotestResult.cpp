@@ -163,6 +163,11 @@ Json BuildResult(const Config& config) {
     result["watch"] = std::move(watch);
     // Our locations the server knows as checked (sent by us, or collected elsewhere), as ApClient keeps them.
     result["checksSent"] = snapshot.checkedLocations.size();
+    result["checksSentNames"] = Json(snapshot.checkedLocations); // std::set<std::string>, so sorted
+    const Json actions = ActionsResult(); // named: items() of a temporary would dangle
+    for (const auto& entry : actions.items()) {
+        result[entry.key()] = entry.value();
+    }
     return result;
 }
 

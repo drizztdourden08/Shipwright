@@ -33,6 +33,7 @@
 #include "soh/Network/Archipelia/Archipelago/ApSave.h"
 #include "soh/Network/Archipelia/Gui/OptionsState.h"
 #include "soh/Network/Archipelia/Lobby/LobbyMode.h"
+#include "soh/Network/Archipelia/Options/ApCVars.h"
 #include "soh/SaveManager.h"
 #include "soh/ShipInit.hpp"
 #include "soh/cvar_prefixes.h"
@@ -120,6 +121,10 @@ void ApplyBootCVars() {
     CVarSetInteger(CVAR_SETTING("Volume.Master"), 0);
     ShipInit::Init(CVAR_SETTING("Volume.Master")); // AudioSettings refreshes its cached master volume
     CVarSetInteger(CVAR_DEVELOPER_TOOLS("DebugEnabled"), 0); // read live by Ship_QuestDebugEnabled
+    if (sConfig.deathLink) {
+        // ApClient::Connect reads it for the DeathLink tag; ApGameBridge sends and applies deaths only while it is on
+        CVarSetInteger(CVAR_AP_DEATH_LINK, 1);
+    }
 }
 
 void ShrinkWindow() {
@@ -288,7 +293,7 @@ void PollCommand() {
         if (!ApClient::GetInstance().Say(line)) {
             SPDLOG_WARN("[Archipelia] autotest: say failed (slot not connected)");
         }
-    } else {
+    } else if (!HandleAction(name)) {
         SPDLOG_WARN("[Archipelia] autotest: unknown command \"{}\"", name);
     }
     std::filesystem::remove(sConfig.commandPath, ec);
@@ -316,6 +321,7 @@ void OnFrame() {
         }
     }
     InstallReceivedTap();
+    TickActions();
     UpdateStage();
 
     const bool tick = now - sLastTick >= std::chrono::seconds(1);

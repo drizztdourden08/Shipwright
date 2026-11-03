@@ -12,6 +12,9 @@ import { consentWorld, createLobby, getLobby, sendRoomCommand, startLobbyServer,
 import { log, onCleanup, portIsFree, runCleanups, setLogFile, sleep } from './proc.mjs';
 import { prepareRunFolder } from './run-folder.mjs';
 import { roomCommand, startRoom, stopRoom } from './room-host.mjs';
+import { joinSecondGame, SECOND_GAME } from './second-game.mjs';
+import { runExtras } from './steps.mjs';
+import { TrackerClient } from './tracker.mjs';
 
 const SCRATCH = 'C:/Users/drizz/AppData/Local/Temp/claude/X--archipelia-soh/5403faba-07b0-4f00-900d-81a102acc912/scratchpad';
 
@@ -33,21 +36,31 @@ const { values: opt } = parseArgs({
     'room-port': { type: 'string', default: '38281' },
     'rom-o2r': { type: 'string', default: 'F:/Emulators/N64/ShipOfHarkinian/oot.o2r' },
     'soh-o2r': { type: 'string' },
+    'second-game': { type: 'boolean' }, // lobby mode: a second player with another game; default on in lobby mode
+    extras: { type: 'boolean' },        // check out, DeathLink in and out, goal after the item; default on
     help: { type: 'boolean', short: 'h', default: false },
   },
+  allowNegative: true, // --no-second-game, --no-extras
 });
 
 const USAGE = 'usage: node e2e.mjs --mode lobby|server --build <folder with soh.exe> --work <scratch dir> [--item "Progressive Hookshot"] [--timeout 600]\n'
   + 'more: --slot SoH1 --preset "Ship Beginner" --save-slot 1 --archipelia X:/archipelia --engine-dir <bundle> --seed-zip <zip> --ap-dir <AP copy with oot_soh.apworld>\n'
-  + '      --room-port 38281 --rom-o2r <oot.o2r> --soh-o2r <soh.o2r>';
+  + '      --room-port 38281 --rom-o2r <oot.o2r> --soh-o2r <soh.o2r> [--no-second-game] [--no-extras]';
 
 if (opt.help || !['lobby', 'server'].includes(opt.mode ?? '') || !opt.build || !opt.work) {
   console.error(USAGE);
   process.exit(opt.help ? 0 : 2);
 }
 
+if (opt.mode === 'server' && opt['second-game']) {
+  console.error('--second-game needs lobby mode: server mode plays a pre-generated seed');
+  process.exit(2);
+}
+
 const fwd = (path) => resolve(path).replaceAll('\\', '/');
 const mode = opt.mode;
+const secondGame = mode === 'lobby' && (opt['second-game'] ?? true);
+const extras = opt.extras ?? true;
 const item = opt.item;
 const slot = opt.slot;
 const timeoutSeconds = Number(opt.timeout);
@@ -75,8 +88,9 @@ const finish = async (verdict) => {
   const seconds = (Date.now() - startedAt) / 1000;
   const lines = [];
   lines.push('');
-  lines.push(`${verdict.pass ? 'PASS' : 'FAIL'}  mode=${mode}  item="${item}"  slot=${slot}  total=${seconds.toFixed(1)}s`);
+  lines.push(`${verdict.pass ? 'PASS' : 'FAIL'}  mode=${mode}  item="${item}"  slot=${slot}  second-game=${secondGame ? SECOND_GAME : 'no'}  extras=${extras}  total=${seconds.toFixed(1)}s`);
   if (verdict.reason) lines.push(`  ${verdict.pass ? 'note' : 'reason'}: ${verdict.reason}`);
+  for (const note of verdict.notes ?? []) lines.push(`  ${note}`);
   lines.push('  harness phases:');
   for (const entry of phases) lines.push(`    ${entry.name.padEnd(28)} ${entry.seconds.toFixed(1)}s`);
   if (verdict.stages?.length) {
@@ -114,6 +128,7 @@ const main = async () => {
   let lobbyHost = null;
   let lobbyInfo = null;
   let room = null;
+  let tracker = null;
 
   const { run, exe } = await phase('prepare run folder', async () =>
     prepareRunFolder({ build, work, romO2r: resolve(opt['rom-o2r']), sohO2r: opt['soh-o2r'] ? resolve(opt['soh-o2r']) : undefined }));
@@ -129,6 +144,7 @@ const main = async () => {
     commandPath: fwd(commandPath),
     timeoutSeconds,
     watchItems: [item],
+    deathLink: extras, // the DeathLink tag, for the check of deaths in and out
   };
 
   if (!(await portIsFree(roomPort))) throw new Error(`port ${roomPort} is in use (another room or lobby server is running?)`);
@@ -143,10 +159,18 @@ const main = async () => {
     lobbyInfo = await phase('create lobby', () => createLobby(lobbyHost.admin, {
       engine: { id: engineJson.id, ap: engineJson.apVersion, python: engineJson.pythonVersion },
       roomPort,
+      allowedGames: secondGame ? ['Ship of Harkinian', SECOND_GAME] : ['Ship of Harkinian'],
     }));
     config.lobby.address = `127.0.0.1:${lobbyHost.port}`;
     config.lobby.code = lobbyInfo.code;
     onCleanup('lobby server', () => stopLobbyServer(lobbyHost, lobbyInfo.id));
+    if (secondGame) {
+      // a second player with another game (Archipelia's fake lobby client); it stays connected until the run ends
+      const second = await phase('join second game', () => joinSecondGame({
+        archipelia, admin: lobbyHost.admin, lobbyId: lobbyInfo.id, port: lobbyHost.port, code: lobbyInfo.code, apVersion: engineJson.apVersion,
+      }));
+      onCleanup('second game client', () => second.close());
+    }
   } else {
     room = await phase('start multiserver', () => startRoom({
       engineDir, apDir: resolve(opt['ap-dir']), seedZip: resolve(opt['seed-zip']), work, logDir, port: roomPort,
@@ -231,6 +255,16 @@ const main = async () => {
     return false;
   }, Math.max(60, (hardDeadline - Date.now()) / 1000)));
 
+  let notes = [];
+  if (extras) {
+    // a tracker client on the SoH slot sees the server side of what SoH is asked to do (check, deaths, goal)
+    tracker = await phase('connect tracker', () => TrackerClient.connect({
+      url: `ws://127.0.0.1:${roomPort}`, game: 'Ship of Harkinian', name: slot, tags: ['Tracker', 'DeathLink'], version: engineJson.apVersion,
+    }));
+    onCleanup('tracker client', () => tracker.close());
+    notes = await runExtras({ watcher, commandPath, tracker, slot, hardDeadline, phase });
+  }
+
   const detail = final.watch?.[item]?.detail;
   const stages = watcher.timings();
   let exitNote = '';
@@ -245,7 +279,7 @@ const main = async () => {
     if (room) await stopRoom(room);
   });
   const last = readJson(resultPath) ?? final;
-  await finish({ pass: true, reason: `received via ${how}${detail ? `, ${detail}` : ''}; ${exitNote}`, result: last, stages });
+  await finish({ pass: true, reason: `received via ${how}${detail ? `, ${detail}` : ''}; ${exitNote}`, notes, result: last, stages });
 };
 
 main().catch(async (error) => {

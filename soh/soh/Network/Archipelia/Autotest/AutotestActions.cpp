@@ -1,0 +1,190 @@
+// Archipelia autotest: actions the harness asks for after the item receipt (AUTOTEST.md, "Commands").
+//
+//   check  Marks one real local check as collected through the check-status API every pickup ends in:
+//          ItemLocation::SetCheckStatus(RCSHOW_COLLECTED) fires OnRandoSetCheckStatus, which ApGameBridgeChecks turns
+//          into ApClient::SendLocationChecks. This is the last step of a chest pickup
+//          (RandomizerOnItemReceiveHandler); setting the chest flag instead would also run the get-item queue and
+//          animation, which needs Link to stand in the scene and free to act. The check is a Kokiri Forest chest, the
+//          first of kCheckCandidates that the server knows as a location of this slot and that is still open. All of
+//          them are reachable at game start: Mido's house is never locked, and the Kokiri Sword chest is in the
+//          forest itself. Several candidates because a preset can remove one (the sword chest when the sword is a
+//          starting item).
+//   die    Sets health to 0 once Link is free, as ApGameBridge::PollDeathIn does for a received DeathLink. The game
+//          then runs its normal death; the bridge sees the game over state and sends the DeathLink by itself.
+//   goal   Calls ApGameBridge::Impl::ReachGoal, the function the Ganon defeat and the credits scene call; it sends
+//          ClientStatus GOAL once per connect.
+//
+// Death bookkeeping: onDeathLink is wrapped (like the received-item tap) to know a death came in; the rising edge of
+// the game over state is then credited to the kill we caused (deathKilled) or to the received death (deathApplied).
+// Echo: ApClient shares one 10 s window between sent and received deaths, so the death that a received DeathLink
+// causes does not bounce back; the harness checks that no Bounce of this slot follows an incoming death.
+//
+// Everything runs on the game thread from OnFrame, only while the autotest is active.
+#include "Autotest.h"
+
+#include <libultraship/bridge/consolevariablebridge.h>
+#include <spdlog/spdlog.h>
+
+#include "soh/Enhancements/game-interactor/GameInteractor.h"
+#include "soh/Enhancements/randomizer/SeedContext.h"
+#include "soh/Enhancements/randomizer/static_data.h"
+#include "soh/Network/Archipelia/Archipelago/ApClient.h"
+#include "soh/Network/Archipelia/Archipelago/ApGameBridge.h"
+#include "soh/Network/Archipelia/Archipelago/ApSave.h"
+#include "soh/Network/Archipelia/Options/ApCVars.h"
+
+extern "C" {
+#include <z64.h>
+#include "functions.h"
+#include "variables.h"
+extern PlayState* gPlayState;
+}
+
+namespace Archipelia::Autotest {
+
+namespace {
+
+// Kokiri Forest chests that are reachable at game start, in order of preference (see the header comment).
+constexpr const char* kCheckCandidates[] = { "Mido Top Left Chest", "Mido Top Right Chest", "Mido Bottom Left Chest",
+                                             "Mido Bottom Right Chest", "Kokiri Sword Chest" };
+
+bool sCheckPending = false;
+bool sDiePending = false;
+bool sGoalPending = false;
+
+std::string sCheckName;   // the check we collected, empty until then
+std::string sActionError; // why an action could not be done, empty otherwise
+
+bool sKillOpen = false;     // we set health to 0 and the death has not started yet
+bool sKilled = false;       // a death started that we caused
+bool sReceiveOpen = false;  // a DeathLink came in and its death has not started yet
+bool sReceived = false;     // a DeathLink came in
+bool sApplied = false;      // a death started that a received DeathLink caused
+bool sDying = false;        // the game over state is not inactive
+bool sGoalTriggered = false;
+std::string sDeathSource;
+
+void (*sForward)(const std::string& source, const std::string& cause) = nullptr; // the callback we wrapped
+
+void DeathTap(const std::string& source, const std::string& cause) {
+    sReceived = true;
+    sReceiveOpen = true;
+    sDeathSource = source;
+    if (sForward != nullptr) {
+        sForward(source, cause);
+    }
+}
+
+void InstallDeathTap() {
+    ApClient& client = ApClient::GetInstance();
+    ApBridgeCallbacks bridge = client.GetBridge();
+    if (bridge.onDeathLink == DeathTap || bridge.onDeathLink == nullptr) {
+        return; // already ours, or ApGameBridge has not installed its set yet
+    }
+    sForward = bridge.onDeathLink;
+    bridge.onDeathLink = DeathTap;
+    client.SetBridge(bridge);
+}
+
+bool GameReady() {
+    return ApGameBridge::Impl::InGame() && gPlayState != nullptr && ApClient::GetInstance().IsSlotConnected();
+}
+
+void DoCheck() {
+    const ApClient& client = ApClient::GetInstance();
+    const ApSnapshot& snapshot = client.GetSnapshot();
+    for (const char* candidate : kCheckCandidates) {
+        const std::string name = candidate;
+        if (client.GetLocationId(name) < 0 || snapshot.missingLocations.count(name) == 0) {
+            continue;
+        }
+        const auto it = Rando::StaticData::locationNameToEnum.find(name);
+        if (it == Rando::StaticData::locationNameToEnum.end() || it->second == RC_UNKNOWN_CHECK) {
+            continue;
+        }
+        Rando::ItemLocation* location = Rando::Context::GetInstance()->GetItemLocation(it->second);
+        if (location->HasObtained()) {
+            continue;
+        }
+        sCheckName = name;
+        SPDLOG_INFO("[Archipelia] autotest: collecting the check \"{}\"", name);
+        location->SetCheckStatus(RCSHOW_COLLECTED);
+        return;
+    }
+    sActionError = "check: no Kokiri Forest chest is open and known to the server as a location of this slot";
+    SPDLOG_ERROR("[Archipelia] autotest: {}", sActionError);
+}
+
+bool CanKill() {
+    return gPlayState->gameOverCtx.state == GAMEOVER_INACTIVE && !GameInteractor::IsGameplayPaused() &&
+           CVarGetInteger(CVAR_AP_DEATH_LINK, 0) != 0;
+}
+
+void WatchDeath() {
+    const bool dying = ApGameBridge::Impl::InGame() && gPlayState != nullptr &&
+                       gPlayState->gameOverCtx.state != GAMEOVER_INACTIVE;
+    if (dying && !sDying) {
+        if (sKillOpen) {
+            sKillOpen = false;
+            sKilled = true;
+        } else if (sReceiveOpen) {
+            sReceiveOpen = false;
+            sApplied = true;
+        }
+    }
+    sDying = dying;
+}
+
+} // namespace
+
+bool HandleAction(const std::string& name) {
+    if (name == "check") {
+        sCheckPending = true;
+    } else if (name == "die") {
+        sDiePending = true;
+    } else if (name == "goal") {
+        sGoalPending = true;
+    } else {
+        return false;
+    }
+    SPDLOG_INFO("[Archipelia] autotest: action \"{}\" queued", name);
+    return true;
+}
+
+void TickActions() {
+    InstallDeathTap();
+    WatchDeath();
+    if (!GameReady()) {
+        return;
+    }
+    if (sCheckPending && ApClient::GetInstance().GetState() == ApState::Ready) {
+        sCheckPending = false;
+        DoCheck();
+    }
+    if (sDiePending && CanKill()) {
+        sDiePending = false;
+        sKillOpen = true;
+        gSaveContext.health = 0;
+        SPDLOG_INFO("[Archipelia] autotest: health set to 0");
+    }
+    if (sGoalPending) {
+        sGoalPending = false;
+        sGoalTriggered = true;
+        ApGameBridge::Impl::ReachGoal();
+    }
+}
+
+Json ActionsResult() {
+    Json result = Json::object();
+    result["checkCollected"] = sCheckName.empty() ? Json(nullptr) : Json(sCheckName);
+    result["deathKilled"] = sKilled;
+    result["deathReceived"] = sReceived;
+    result["deathApplied"] = sApplied;
+    result["deathSource"] = sDeathSource;
+    result["dying"] = sDying;
+    result["goalTriggered"] = sGoalTriggered;
+    result["actionError"] = sActionError.empty() ? Json(nullptr) : Json(sActionError);
+    return result;
+}
+
+} // namespace Archipelia::Autotest
