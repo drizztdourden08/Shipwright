@@ -1,0 +1,13 @@
+[
+  { "key": "progression_balancing", "type": "range", "displayName": "Progression balancing", "description": "How much the generator balances progression.", "default": 50, "range": { "min": 0, "max": 99 } },
+  { "key": "accessibility", "type": "choice", "displayName": "Accessibility", "description": "What the generator guarantees.", "default": "full", "choices": [{ "value": "full", "id": 0 }, { "value": "minimal", "id": 2 }], "numeric": false },
+  { "key": "death_link", "type": "toggle", "displayName": "DeathLink", "description": "Share deaths.", "default": false },
+  { "key": "shop_shuffle", "type": "choice", "displayName": "Shop shuffle", "description": "How shops are shuffled.", "default": "off", "choices": [{ "value": "off", "id": 0 }, { "value": "on", "id": 1 }, { "value": "random", "id": 2 }], "numeric": false },
+  { "key": "capacity_mode", "type": "choice", "displayName": "Capacity mode", "description": "Numbered modes.", "default": 0, "choices": [{ "value": "0", "id": 0 }, { "value": "1", "id": 1 }, { "value": "2", "id": 2 }], "numeric": true },
+  { "key": "dungeon_count", "type": "range", "displayName": "Dungeons", "description": "How many dungeons.", "default": 8, "range": { "min": 1, "max": 8 } },
+  { "key": "heat_offset", "type": "range", "displayName": "Heat offset", "description": "A range that goes below zero.", "default": 0, "range": { "min": -10, "max": 10 } },
+  { "key": "seed_text", "type": "text", "displayName": "Seed", "description": "The profile seed.", "default": "" },
+  { "key": "flavor_text", "type": "text", "displayName": "Flavor", "description": "Free text.", "default": "plain words" },
+  { "key": "quirky_choice", "type": "choice", "displayName": "Quirky choice", "description": "Choice values that need quoting.", "default": "yes", "choices": [{ "value": "yes", "id": 0 }, { "value": "no", "id": 1 }, { "value": "null", "id": 2 }, { "value": "1st quest", "id": 3 }, { "value": "a: b", "id": 4 }, { "value": "café", "id": 5 }, { "value": "plain words", "id": 6 }], "numeric": false },
+  { "key": "extra_data", "type": "dict", "displayName": "Extra data", "description": "A free dictionary.", "default": {} }
+]

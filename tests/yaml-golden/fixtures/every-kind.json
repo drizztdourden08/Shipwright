@@ -1,0 +1,32 @@
+{
+  "slot": "Zelda",
+  "game": "Golden Test Game",
+  "description": "Golden test 0.1.0",
+  "values": {
+    "progression_balancing": 75,
+    "accessibility": "minimal",
+    "death_link": true,
+    "shop_shuffle": "Random",
+    "capacity_mode": 2,
+    "dungeon_count": 5,
+    "heat_offset": -4,
+    "seed_text": "seed: 1234",
+    "flavor_text": "Hello world",
+    "quirky_choice": "café",
+    "extra_data": {
+      "count": 3,
+      "ratio": 0.5,
+      "small": 0.0025,
+      "negative": -0.75,
+      "big": 123456789012,
+      "enabled": true,
+      "off": false,
+      "nothing": null,
+      "tags": ["alpha", "beta"],
+      "nested": { "deep": { "deeper": [1, [2, 3], { "k": "v" }] } },
+      "empty_list": [],
+      "empty_map": {},
+      "mixed": [{ "a": 1, "b": [] }, "x", [[]], [{}]]
+    }
+  }
+}

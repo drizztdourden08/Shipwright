@@ -1,0 +1,23 @@
+{
+  "game": "Golden Test Game",
+  "worldVersion": "0.1.0",
+  "minimumApVersion": "0.6.7",
+  "groups": [
+    { "name": "Game Options", "startCollapsed": false, "options": ["progression_balancing", "accessibility", "death_link", "shop_shuffle", "capacity_mode", "dungeon_count", "heat_offset"] },
+    { "name": "Text", "startCollapsed": true, "options": ["seed_text", "flavor_text", "quirky_choice", "extra_data"] }
+  ],
+  "presets": {
+    "Hard Mode": {
+      "death_link": true,
+      "shop_shuffle": "on",
+      "dungeon_count": 3,
+      "accessibility": "minimal",
+      "capacity_mode": "2",
+      "start_inventory_from_pool": {}
+    },
+    "Chaos": {
+      "shop_shuffle": "random",
+      "heat_offset": -10
+    }
+  }
+}
