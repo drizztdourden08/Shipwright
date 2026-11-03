@@ -8,7 +8,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { launchHidden, readJson, ResultWatcher, sendCommand, writeConfig } from './game.mjs';
-import { consentWorld, createLobby, getLobby, sendRoomCommand, startLobbyServer, startSession, stopLobbyServer } from './lobby-host.mjs';
+import { consentUnlistedWorlds, createLobby, getLobby, lobbyFailureOf, sendRoomCommand, startLobbyServer, startSession, stopLobbyServer } from './lobby-host.mjs';
 import { log, onCleanup, portIsFree, runCleanups, setLogFile, sleep } from './proc.mjs';
 import { prepareRunFolder } from './run-folder.mjs';
 import { roomCommand, startRoom, stopRoom } from './room-host.mjs';
@@ -167,7 +167,7 @@ const main = async () => {
     if (secondGame) {
       // a second player with another game (Archipelia's fake lobby client); it stays connected until the run ends
       const second = await phase('join second game', () => joinSecondGame({
-        archipelia, admin: lobbyHost.admin, lobbyId: lobbyInfo.id, port: lobbyHost.port, code: lobbyInfo.code, apVersion: engineJson.apVersion,
+        archipelia, admin: lobbyHost.admin, lobbyId: lobbyInfo.id, port: lobbyHost.port, code: lobbyInfo.code, apVersion: engineJson.apVersion, engineDir,
       }));
       onCleanup('second game client', () => second.close());
     }
@@ -198,16 +198,10 @@ const main = async () => {
     await phase('host consent', async () => {
       // An unlisted world only makes its slot ready once the host has consented to it, and SoH reports lobby-ready only
       // when its slot is ok: consent to each uploaded unlisted world while waiting for lobby-ready.
+      // Every unlisted world counts, the second game's too (it also consents in joinSecondGame, before SoH starts).
       const consented = new Set();
       for (;;) {
-        const view = await getLobby(lobbyHost.admin, lobbyInfo.id);
-        for (const world of view?.worlds ?? []) {
-          if (world.trust?.level === 'unlisted' && !world.consent && !consented.has(world.sha256)) {
-            await consentWorld(lobbyHost.admin, lobbyInfo.id, world.sha256);
-            consented.add(world.sha256);
-            log(`host consented to the unlisted world ${world.sha256}`);
-          }
-        }
+        await consentUnlistedWorlds(lobbyHost.admin, lobbyInfo.id, consented);
         try {
           await watcher.waitFor('stage lobby-ready', (r) => r.stage === 'lobby-ready', 2);
           return;
@@ -231,7 +225,17 @@ const main = async () => {
       }
     });
   }
-  const inGame = await phase('generate and enter game', () => watcher.waitFor('stage in-game', (r) => r.stage === 'in-game'));
+  // Lobby mode: also ask the server's admin view every 3 s, so a failed generation ends the run at once with the
+  // server's reason instead of waiting for the hard timeout (SoH ends in the Failed lobby phase too, but this is faster
+  // and works whatever SoH reports).
+  const lobbyProbe = mode !== 'lobby' ? undefined : {
+    probe: async () => {
+      const reason = lobbyFailureOf(await getLobby(lobbyHost.admin, lobbyInfo.id));
+      if (reason) throw new Error(reason);
+    },
+  };
+  const inGame = await phase('generate and enter game', () =>
+    watcher.waitFor('stage in-game', (r) => r.stage === 'in-game', undefined, lobbyProbe));
 
   const baselineGiven = given(inGame);
   const baselineHas = watched(inGame);

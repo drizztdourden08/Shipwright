@@ -84,10 +84,17 @@ export class ResultWatcher {
     }
   }
 
-  // waits until `until(result)` is truthy; label names the wait in errors
-  async waitFor(label, until, limitSeconds) {
+  // waits until `until(result)` is truthy; label names the wait in errors. `probe` (optional) is an async function run
+  // every `probeEverySeconds` while waiting; it throws to end the wait early (a failure SoH cannot report by itself,
+  // for example the lobby server's generation failing).
+  async waitFor(label, until, limitSeconds, { probe, probeEverySeconds = 3 } = {}) {
     const limit = Math.min(this.hardDeadline, Date.now() + (limitSeconds ?? 1e9) * 1000);
+    let probedAt = 0;
     for (;;) {
+      if (probe && Date.now() - probedAt >= probeEverySeconds * 1000) {
+        probedAt = Date.now();
+        await probe();
+      }
       const result = readJson(this.resultPath);
       if (result) {
         this.#observe(result);

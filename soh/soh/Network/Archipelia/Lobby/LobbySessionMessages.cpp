@@ -7,6 +7,25 @@
 
 namespace Archipelia::Lobby::Detail {
 
+namespace {
+
+// The lobby failed to generate or host the multiworld: the session is over, with the server's reason as the error
+// text (lobby.failed message, else its stage), or a plain sentence when no reason came. `stage` is what failed
+// (generate, host), kept in Problem::field.
+void FailGeneration(Step& s, const std::string& stage) {
+    LobbyState& st = s.state;
+    Problem p;
+    p.code = "generation-failed";
+    p.field = stage;
+    p.message = st.generationFailure.empty()
+                    ? std::string("The lobby failed to start the multiworld") +
+                          (stage.empty() ? std::string(".") : " (" + stage + ").")
+                    : st.generationFailure;
+    Fail(s, std::move(p), false, false);
+}
+
+} // namespace
+
 void OnInfoReply(Step& s, const InfoReply& m) {
     LobbyState& st = s.state;
     if (st.phase != LobbyPhase::Info) {
@@ -103,6 +122,7 @@ void OnLobbyState(Step& s, const LobbyStateMsg& m) {
     if (!st.welcomed) {
         return;
     }
+    const bool firstState = !st.stateSeen;
     st.stateSeen = true;
     st.serverPhase = m.phase;
     st.othersApproved = m.othersApproved;
@@ -131,6 +151,13 @@ void OnLobbyState(Step& s, const LobbyStateMsg& m) {
         Fail(s, std::move(p), true, false);
         return;
     }
+    if (m.phase == ServerPhase::Failed && firstState) {
+        // The first state of a connection is the lobby as it already was (a resume after the failure): no lobby.failed
+        // follows, so this ends the session. Mid-session the server sends the state just before lobby.failed, which
+        // carries the reason, so that one waits for it.
+        FailGeneration(s, std::string());
+        return;
+    }
     if (!st.uploadsStarted) {
         StartUploads(s);
     }
@@ -144,6 +171,9 @@ void OnProgress(Step& s, const ProgressMsg& m) {
     st.progressStep = m.step;
     st.progress = m.fraction;
     st.generationFailure.clear();
+    if (m.phase == ServerPhase::Failed) {
+        FailGeneration(s, m.step);
+    }
 }
 
 void OnStarted(Step& s, const StartedMsg& m) {
@@ -180,6 +210,7 @@ void OnStarted(Step& s, const StartedMsg& m) {
 void OnLobbyFailed(Step& s, const FailedMsg& m) {
     s.state.serverPhase = ServerPhase::Failed;
     s.state.generationFailure = m.message.empty() ? m.stage : m.message;
+    FailGeneration(s, m.stage);
 }
 
 void OnRoomStatus(Step& s, const RoomStatusMsg& m) {

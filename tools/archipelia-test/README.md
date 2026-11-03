@@ -31,7 +31,8 @@ Exit code 0 is PASS, 1 is FAIL. Nothing appears on the user's screen and no proc
    (`lobby.get`), consents to every world with `trust.level === 'unlisted'` and no consent yet (`world.consent {lobbyId, sha256, allowed: true}`;
    an unlisted world's slot is not ready until the host allows it), starts the session
    (`lobby.start`), waits for `in-game`, then sends `/send <slot> <item>` with `room.command`. Server: waits for `in-game`, then writes
-   the same line to the MultiServer stdin. It waits for `watch[item].has === true` (or a new `received` entry with `given: true`).
+   the same line to the MultiServer stdin. In lobby mode the wait for `in-game` also polls `lobby.get` every 3 s and fails at once with the
+   server's reason when the lobby phase is `failed` (`failure.stage` and `failure.message`, for example a generation error). It waits for `watch[item].has === true` (or a new `received` entry with `given: true`).
 5. **Extras** (unless `--no-extras`, see below): check out, DeathLink out and in, goal.
 6. Writes `{"cmd":"quit"}`, waits for the exit (killed after 60 s), stops the servers by pid tree, and closes the desktop.
 7. Prints PASS or FAIL, harness phase timings, the extras' notes, the time SoH spent in each stage, and the final `result.json`.
@@ -40,10 +41,11 @@ Exit code 0 is PASS, 1 is FAIL. Nothing appears on the user's screen and no proc
 
 Before SoH starts, a second player joins the lobby so the generated room holds two games. The joiner is Archipelia's fake lobby
 client (`createFakeClient` and `connectWebSocket`, imported from `<archipelia>/packages/lobby-protocol/dist/testing.js`; run
-`node scripts/build.mjs` there if `dist` is missing). `second-game.mjs` writes the script (hello without worlds, YAML upload,
-ready). The game is **ChecksFinder** (`Second1`), a tiny world in the 0.6.7 engine bundle's `official` folder, so no apworld is
-uploaded and nothing needs consent; Clique is not in that bundle. The lobby's `allowedGames` then lists both games. The harness waits
-until `lobby.get` shows the slot `ok`. Server mode has no second game (`--second-game` there is an error; the seed is pre-generated).
+`node scripts/build.mjs` there if `dist` is missing). `second-game.mjs` writes the script (hello with the world, apworld upload,
+YAML upload, ready). The game is **ChecksFinder** (`Second1`), a tiny world in the 0.6.7 engine bundle's `official` folder; the
+lobby's generation only loads uploaded worlds, so the fake client uploads `official/checksfinder.apworld`. It has no proof, so it is
+unlisted and the harness consents to it (`world.consent`) while it waits until `lobby.get` shows the slot `ok`; Clique is not in that
+bundle. The lobby's `allowedGames` lists both games. Server mode has no second game (`--second-game` there is an error; the seed is pre-generated).
 
 ### Extras (check, DeathLink, goal)
 

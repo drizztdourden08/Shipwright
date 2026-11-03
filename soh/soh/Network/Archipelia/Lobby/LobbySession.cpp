@@ -20,7 +20,11 @@
 //   error         fatal -> Failed; non-fatal -> kept as the last problem (upload errors on the file in flight: one
 //                 retry for a hash mismatch, else Failed upload-failed)
 //   lobby.started any -> Started (effect RoomReady);   room.status with a new address -> RoomReady again
-//   lobby.progress, lobby.failed, slots.ok: bookkeeping only (slots.ok starts the new uploads)
+//   lobby.failed  any -> Failed generation-failed, the error text is the server's reason (message, else the stage)
+//   lobby.state   phase failed: the first state of a connection (a resume after the failure) -> Failed; mid-session it
+//                 waits for the lobby.failed that follows it and carries the reason
+//   lobby.progress phase failed -> Failed generation-failed; any other progress is bookkeeping only
+//   slots.ok: bookkeeping only (it starts the new uploads)
 //   OnClosed      Failed (closed early, rate limited, forbidden, ...) or a reconnect that resumes with the token
 
 namespace Archipelia::Lobby {

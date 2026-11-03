@@ -153,6 +153,28 @@ export const getLobby = (admin, lobbyId) => admin.call('lobby.get', { lobbyId })
 // Unlisted worlds (trust.level 'unlisted') only count as ready once the host consents to their sha256.
 export const consentWorld = (admin, lobbyId, sha256) => admin.call('world.consent', { lobbyId, sha256, allowed: true });
 
+// Consents to every unlisted world of the lobby that has no consent yet. `consented` is a Set of the hashes already
+// handled, kept by the caller across calls. Returns the lobby view it read.
+export const consentUnlistedWorlds = async (admin, lobbyId, consented) => {
+  const view = await getLobby(admin, lobbyId);
+  for (const world of view?.worlds ?? []) {
+    if (world.trust?.level === 'unlisted' && !world.consent && !consented.has(world.sha256)) {
+      await consentWorld(admin, lobbyId, world.sha256);
+      consented.add(world.sha256);
+      log(`host consented to the unlisted world ${world.sha256}${world.game ? ` (${world.game})` : ''}`);
+    }
+  }
+  return view;
+};
+
+// The server's reason when the lobby failed to generate or host (lobby.get: phase 'failed', failure { stage, message }),
+// else null.
+export const lobbyFailureOf = (view) => {
+  if (view?.phase !== 'failed') return null;
+  const failure = view.failure;
+  return failure ? `the lobby failed to ${failure.stage}: ${failure.message}` : 'the lobby failed (no reason given)';
+};
+
 // Starts the session: generate the multiworld from the uploaded YAMLs and host the room.
 export const startSession = (admin, lobbyId) => admin.call('lobby.start', { lobbyId });
 
