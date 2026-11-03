@@ -298,7 +298,7 @@ void WriteResult() {
     result["time"] = UtcNow();
     // Retries the replace (the harness may hold the file open); on failure it logs, keeps the old file and the next
     // write (at most a second away) tries again.
-    ReplaceFile(sConfig.resultPath, result.dump(2));
+    WriteFileAtomic(sConfig.resultPath, result.dump(2));
 }
 
 void PollCommand() {

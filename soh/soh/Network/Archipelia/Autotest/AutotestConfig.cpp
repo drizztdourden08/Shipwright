@@ -68,7 +68,7 @@ bool ReadTextFile(const std::filesystem::path& file, std::string* text) {
     return true;
 }
 
-bool ReplaceFile(const std::filesystem::path& file, const std::string& text) {
+bool WriteFileAtomic(const std::filesystem::path& file, const std::string& text) {
     constexpr int kAttempts = 10;
     constexpr std::chrono::milliseconds kDelay(25);
     try {

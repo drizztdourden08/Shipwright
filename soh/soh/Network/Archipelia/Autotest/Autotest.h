@@ -54,7 +54,7 @@ std::string PathText(const std::filesystem::path& path);
 bool ReadTextFile(const std::filesystem::path& file, std::string* text);
 // Writes `text` to `file` through file.temp and a replace, retrying the replace for a fraction of a second (on Windows
 // it fails while the harness has the file open). Returns false, after logging, when it gave up; the temp file is gone.
-bool ReplaceFile(const std::filesystem::path& file, const std::string& text);
+bool WriteFileAtomic(const std::filesystem::path& file, const std::string& text);
 
 // ---- AutotestFileSelect.cpp
 // Registers the OnFileChooseMain hook that, once the AP snapshot is ready, builds the seed, creates a Randomizer file
