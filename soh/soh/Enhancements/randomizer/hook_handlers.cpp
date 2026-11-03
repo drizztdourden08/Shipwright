@@ -2962,3 +2962,7 @@ static void RandomizerRegisterHooks() {
 }
 
 static RegisterShipInitFunc initFunc_RegisterHooks(RandomizerRegisterHooks);
+
+extern "C" RandomizerCheck Randomizer_GetQueuedCheck() { // Archipelia: RC of the item being given
+    return randomizerQueuedCheck;
+}
