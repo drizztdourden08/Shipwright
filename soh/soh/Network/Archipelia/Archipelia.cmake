@@ -113,14 +113,14 @@ if(NOT CMAKE_SYSTEM_NAME MATCHES "NintendoSwitch|CafeOS")
     # script writes it); it ships beside the apworld.
     set(ARCHIPELIA_APWORLD_DIR ${CMAKE_SOURCE_DIR}/build/archipelia-apworld CACHE PATH
         "Folder with oot_soh.apworld, oot_soh.apworld.json and oot_soh.apworld.sigstore.json, installed into archipelia/ when present")
-    set(ARCHIPELIA_APWORLD_FILES)
-    foreach(apworld_file oot_soh.apworld oot_soh.apworld.json oot_soh.apworld.sigstore.json)
-        if(EXISTS ${ARCHIPELIA_APWORLD_DIR}/${apworld_file})
-            list(APPEND ARCHIPELIA_APWORLD_FILES ${ARCHIPELIA_APWORLD_DIR}/${apworld_file})
-        else()
-            message(STATUS "Archipelia: ${apworld_file} not found in ${ARCHIPELIA_APWORLD_DIR}, not installed")
-        endif()
-    endforeach()
+    # Every file the script wrote: the plain and the per-AP-version apworld names the manifest lists, the manifest and
+    # any Sigstore bundles.
+    file(GLOB ARCHIPELIA_APWORLD_FILES LIST_DIRECTORIES false
+         ${ARCHIPELIA_APWORLD_DIR}/oot_soh*.apworld ${ARCHIPELIA_APWORLD_DIR}/oot_soh*.apworld.json
+         ${ARCHIPELIA_APWORLD_DIR}/oot_soh*.apworld.sigstore.json)
+    if(NOT ARCHIPELIA_APWORLD_FILES)
+        message(STATUS "Archipelia: no apworld files in ${ARCHIPELIA_APWORLD_DIR}, none installed")
+    endif()
     if(ARCHIPELIA_APWORLD_FILES)
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${ARCHIPELIA_APWORLD_FILES})
         install(FILES ${ARCHIPELIA_APWORLD_FILES} DESTINATION ${ARCHIPELIA_DATA_DEST} COMPONENT ship)
