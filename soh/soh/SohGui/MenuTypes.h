@@ -262,6 +262,7 @@ struct MainMenuEntry {
     const char* sidebarCvar;
     std::unordered_map<std::string, SidebarEntry> sidebars = {};
     std::vector<std::string> sidebarOrder = {};
+    bool hideSidebar = false; // Archipelia: a header with one page draws it over the full width, no left menu
 };
 
 struct MenuInit {

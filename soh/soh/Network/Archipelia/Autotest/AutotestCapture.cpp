@@ -3,11 +3,12 @@
 // {"cmd": "capture", "page": "options|lobby|server|console|hints", "path": "C:/.../options.png"}
 //
 // Flow, one request at a time, driven by TickCapture on the game thread:
-//   show    options: the F1 menu on Archipelia > Options (the CVars SohGui::ShowRandomizerSettingsMenu uses:
-//           gSettings.Menu.ActiveHeader and the section's sidebar CVar). lobby / server: the menu on Archipelia >
-//           Archipelia, the connection page, which draws the Lobby panel in lobby mode and the Server panel in server
-//           mode (switching the mode would disconnect, so the page shows the panel of the run's mode; the result says
-//           which in "panel"). console / hints: the Archipelia Console or Hints window, menu closed.
+//   show    options / lobby / server: the F1 menu on the Archipelia page (the CVars SohGui::ShowRandomizerSettingsMenu
+//           uses: gSettings.Menu.ActiveHeader and the section's sidebar CVar). It is one page with three columns
+//           (Connect, Session, Archipelago options), so the three names show the same page; the Connect and Session
+//           columns draw the lobby parts in lobby mode and the server parts in server mode (switching the mode would
+//           disconnect, so the page shows the run's mode; the result says which in "panel"). console / hints: the
+//           Archipelia Console or Hints window, menu closed.
 //   settle  at least kSettleFrames game frames and kSettleTime, so ImGui has laid out and sized the windows.
 //   grab    the capture GuiWindow queues the frame grab in the next ImGui frame (AutotestCaptureGpu.cpp).
 //   write   the grab is written as an RGB PNG (zlib, which SoH links already), then everything this command opened is
@@ -100,7 +101,7 @@ void ShowPage(const std::string& page) {
     const bool menuPage = page == "options" || page == "lobby" || page == "server";
     if (menuPage) {
         CVarSetString(kHeaderCVar, "Archipelia");
-        CVarSetString(kSidebarCVar, page == "options" ? "Options" : "Archipelia");
+        CVarSetString(kSidebarCVar, "Archipelia"); // the one page of the header
     }
     if (menu != nullptr) {
         if (menuPage) {
@@ -197,7 +198,7 @@ void Record(bool ok, const FrameGrab& grab, const std::string& error) {
     entry["page"] = sCurrent.page;
     entry["path"] = PathText(sCurrent.path);
     entry["ok"] = ok;
-    entry["panel"] = sCurrent.page == "lobby" || sCurrent.page == "server" ? Json(PanelName()) : Json(nullptr);
+    entry["panel"] = sCurrent.page == "console" || sCurrent.page == "hints" ? Json(nullptr) : Json(PanelName());
     entry["width"] = grab.width;
     entry["height"] = grab.height;
     entry["error"] = error.empty() ? Json(nullptr) : Json(error);

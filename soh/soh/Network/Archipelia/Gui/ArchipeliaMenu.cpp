@@ -1,7 +1,10 @@
 #include "ArchipeliaMenu.h"
 
+#include <imgui.h>
+
 #include "soh/Network/Archipelia/ArchipeliaService.h"
 #include "soh/Network/Archipelia/Gui/ApServerPanel.h"
+#include "soh/Network/Archipelia/Gui/LobbyConnectPanel.h"
 #include "soh/Network/Archipelia/Gui/LobbyPanel.h"
 #include "soh/Network/Archipelia/Gui/OptionsPanel.h"
 #include "soh/SohGui/SohMenu.h"
@@ -9,45 +12,64 @@
 
 namespace Archipelia {
 
-static const std::map<int32_t, const char*> sModeLabels = {
-    { static_cast<int32_t>(ConnectionMode::Lobby), "Archipelia lobby" },
-    { static_cast<int32_t>(ConnectionMode::Server), "Archipelago server" },
-};
+// Lobby | Server as two segments (switching the mode disconnects, ArchipeliaService::SetMode).
+static void DrawModeSwitch() {
+    ArchipeliaService& service = ArchipeliaService::GetInstance();
+    const ConnectionMode mode = service.GetMode();
+    if (SegmentButton("Lobby##ApModeLobby", mode == ConnectionMode::Lobby, false, "")) {
+        service.SetMode(ConnectionMode::Lobby);
+    }
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("Join an Archipelia lobby.");
+    }
+    ImGui::SameLine();
+    if (SegmentButton("Server##ApModeServer", mode == ConnectionMode::Server, false, "")) {
+        service.SetMode(ConnectionMode::Server);
+    }
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("Connect to a plain Archipelago server.");
+    }
+    ImGui::Spacing();
+}
 
-// Backing value for the combobox widget; synced from the service before every draw.
-static int32_t sModeIndex = static_cast<int32_t>(ConnectionMode::Lobby);
-
+// One page, three columns, top-down: Connect (mode, fields, the action), Session (status and progress, the seed,
+// the overlay windows) and the Archipelago options (the game options live in the Randomizer tab).
 void AddArchipeliaMenu(SohGui::SohMenu& menu) {
-    menu.AddMenuEntry("Archipelia", CVAR_SETTING("Menu.ArchipeliaSidebarSection"));
-    WidgetPath path = { "Archipelia", "Archipelia", SECTION_COLUMN_1 };
-    menu.AddSidebarEntry("Archipelia", path.sidebarName, 1);
+    menu.AddMenuEntry("Archipelia", CVAR_SETTING("Menu.ArchipeliaSidebarSection"), true);
+    menu.AddSidebarEntry("Archipelia", "Archipelia", 3);
 
-    menu.AddWidget(path, "Archipelia", WIDGET_SEPARATOR_TEXT);
-    menu.AddWidget(path, "Connection Mode", WIDGET_COMBOBOX)
-        .ValuePointer(&sModeIndex)
-        .PreFunc([](WidgetInfo& info) {
-            sModeIndex = static_cast<int32_t>(ArchipeliaService::GetInstance().GetMode());
-        })
-        .Callback([](WidgetInfo& info) {
-            ArchipeliaService::GetInstance().SetMode(static_cast<ConnectionMode>(sModeIndex));
-        })
-        .Options(UIWidgets::ComboboxOptions().ComboMap(sModeLabels));
-
-    // Server mode: the Archipelago connection panel. Lobby mode: join an Archipelia lobby.
-    menu.AddWidget(path, "Connection", WIDGET_CUSTOM)
+    WidgetPath connect = { "Archipelia", "Archipelia", SECTION_COLUMN_1 };
+    menu.AddWidget(connect, "Connect", WIDGET_SEPARATOR_TEXT);
+    menu.AddWidget(connect, "Connection Mode", WIDGET_CUSTOM)
+        .CustomFunction([](WidgetInfo& info) { DrawModeSwitch(); })
+        .HideInSearch(true);
+    // Server mode: the Archipelago connection fields. Lobby mode: join an Archipelia lobby.
+    menu.AddWidget(connect, "Connection", WIDGET_CUSTOM)
         .CustomFunction([](WidgetInfo& info) {
             if (ArchipeliaService::GetInstance().GetMode() == ConnectionMode::Server) {
-                DrawServerPanel();
+                DrawServerConnect();
             } else {
-                DrawLobbyPanel();
+                DrawLobbyJoin();
             }
         })
         .HideInSearch(true);
 
-    // Options: the Archipelago-only rows and the YAML tools (the game options live in the Randomizer tab).
-    WidgetPath optionsPath = { "Archipelia", "Options", SECTION_COLUMN_1 };
-    menu.AddSidebarEntry("Archipelia", optionsPath.sidebarName, 1);
-    menu.AddWidget(optionsPath, "Options", WIDGET_CUSTOM)
+    WidgetPath session = { "Archipelia", "Archipelia", SECTION_COLUMN_2 };
+    menu.AddWidget(session, "Session", WIDGET_SEPARATOR_TEXT);
+    menu.AddWidget(session, "Session Status", WIDGET_CUSTOM)
+        .CustomFunction([](WidgetInfo& info) {
+            if (ArchipeliaService::GetInstance().GetMode() == ConnectionMode::Server) {
+                DrawServerSession();
+            } else {
+                DrawLobbySession();
+            }
+        })
+        .HideInSearch(true);
+
+    // The Archipelago-only rows and the YAML tools (the game options live in the Randomizer tab).
+    WidgetPath options = { "Archipelia", "Archipelia", SECTION_COLUMN_3 };
+    menu.AddWidget(options, "Archipelago options", WIDGET_SEPARATOR_TEXT);
+    menu.AddWidget(options, "Options", WIDGET_CUSTOM)
         .CustomFunction([](WidgetInfo& info) { DrawArchipelagoOptions(); })
         .HideInSearch(true);
 }

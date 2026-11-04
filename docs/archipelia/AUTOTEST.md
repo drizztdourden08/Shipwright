@@ -101,11 +101,13 @@ only in autotest mode (`Autotest/AutotestActions.cpp`); the bridge code itself h
 frame with that Archipelia page open (`Autotest/AutotestCapture.cpp`, `Autotest/AutotestCaptureGpu.cpp`). Requests queue
 and run one at a time:
 
-1. **Show**: `options` opens the F1 menu on Archipelia > Options, `lobby` and `server` on Archipelia > Archipelia (the
-   CVars `gSettings.Menu.ActiveHeader` and `gSettings.Menu.ArchipeliaSidebarSection`, as `ShowRandomizerSettingsMenu`
-   does, then `SohMenu::Show`). That page draws the panel of the current connection mode; switching the mode would
-   disconnect, so `lobby` in server mode shows the Server panel and the other way round, and the entry's `panel` says
-   which one was drawn. `console` and `hints` close the menu and show the Archipelia Console or Hints window.
+1. **Show**: `options`, `lobby` and `server` all open the F1 menu on the one Archipelia page (the CVars
+   `gSettings.Menu.ActiveHeader` and `gSettings.Menu.ArchipeliaSidebarSection`, as `ShowRandomizerSettingsMenu` does,
+   then `SohMenu::Show`). The header has no left menu; the page has three columns: Connect, Session and the Archipelago
+   options (with the YAML preview). The first two draw the lobby or the server parts of the current connection mode;
+   switching the mode would disconnect, so `lobby` in server mode shows the server parts and the other way round, and
+   the entry's `panel` says which mode was drawn. `console` and `hints` close the menu and show the Archipelia Console
+   or Hints window.
 2. **Settle**: at least 10 game frames and 1.5 s, so ImGui lays out and sizes the windows.
 3. **Grab**: an always-present, never-drawn GuiWindow adds an ImGui draw callback to the main viewport's foreground draw
    list. ImGui renders that list last and LUS renders ImGui last (the game is an image in the "Main Game" window), so

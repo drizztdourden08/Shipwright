@@ -2,7 +2,10 @@
 
 #ifdef __cplusplus
 
+#include <algorithm>
 #include <string>
+
+#include <imgui.h>
 
 #include "soh/Network/Archipelia/Lobby/LobbyMessages.h"
 
@@ -28,6 +31,15 @@ struct LobbyChoice {
 // While `active` (a lobby session runs) the values are shown read-only. Draws into the current region; call it in every
 // frame the page is shown (that is what keeps the list fresh, Lobby/LobbyBrowser.h).
 LobbyChoice DrawLobbyConnect(bool active);
+
+// One button of a segmented choice (the selected one in the theme colour, the others grey). True when an unselected,
+// enabled segment was pressed. Used by the lobby connection rows and the mode switch of the Archipelia page.
+bool SegmentButton(const char* label, bool selected, bool disabled, const char* disabledTip);
+
+// `chars` characters wide, but never wider than what is left of the column (the page has three columns).
+inline float FitWidth(float chars) {
+    return std::min(ImGui::GetFontSize() * chars, ImGui::GetContentRegionAvail().x);
+}
 
 } // namespace Archipelia
 

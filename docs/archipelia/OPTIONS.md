@@ -29,7 +29,7 @@ Import YAML / Paste YAML --ParsePlayerYaml--> values --WriteToRandomizer--> Rand
   merges the live Randomizer reading over them. `ImportYamlText` replaces the values, then writes the file's game options to
   the Randomizer tab. Own presets and the meta presets are gone from the page (SoH's own Presets menu applies Randomizer
   presets).
-- `Gui/OptionsPanel`: `DrawArchipelagoOptions()`: slot name, "Game options come from the Randomizer tab" with an Open Randomizer
+- `Gui/OptionsPanel`: `DrawArchipelagoOptions()`, the third column of the one Archipelia page (no left menu; the player name is in the Connect column): an Open Randomizer
   tab button, the ignored-settings line, the Archipelago-only rows, Import / Export / Copy / Paste YAML, a collapsed YAML
   preview. Locked while connected or in a lobby, as before.
 
