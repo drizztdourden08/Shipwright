@@ -1,0 +1,14 @@
+  tricks_in_logic:
+    - Blue Fire Mud Walls
+    - Colossus GS
+  starting_age: adult
+  ganons_trials: set_number
+  ganons_trials_count: 3
+  triforce_hunt: true
+  triforce_hunt_pieces_total: 20
+  triforce_hunt_pieces_required_percentage: 75
+  shuffle_boss_souls: on_plus_ganons
+  ganons_castle_boss_key: lacs_stones
+  ganons_castle_boss_key_stones_required: 2
+  ganons_castle_boss_key_greg_modifier: reward
+  skip_child_zelda: false

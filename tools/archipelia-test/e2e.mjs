@@ -27,7 +27,7 @@ const { values: opt } = parseArgs({
     item: { type: 'string', default: 'Progressive Hookshot' },
     timeout: { type: 'string', default: '600' },
     slot: { type: 'string', default: 'SoH1' },
-    preset: { type: 'string' },         // default Ship Beginner; none with --import-yaml (a preset would reset the imported values)
+    preset: { type: 'string' },         // default "Rando Seed Settings - Beginner" (a SoH preset); none with --import-yaml (a preset would overwrite the imported values)
     'file-select': { type: 'string', default: 'direct' }, // direct: the calls File Select ends in; human: controller presses only
     'import-yaml': { type: 'string' },  // a player YAML (Archipelago template) imported into the Options state before the join
     'save-slot': { type: 'string', default: '1' },
@@ -48,7 +48,7 @@ const { values: opt } = parseArgs({
 });
 
 const USAGE = 'usage: node e2e.mjs --mode lobby|server --build <folder with soh.exe> --work <scratch dir> [--item "Progressive Hookshot"] [--timeout 600]\n'
-  + 'more: --slot SoH1 --preset "Ship Beginner" --save-slot 1 --archipelia X:/archipelia --engine-dir <bundle> --seed-zip <zip> --ap-dir <AP copy with oot_soh.apworld>\n'
+  + 'more: --slot SoH1 --preset "Rando Seed Settings - Beginner" --save-slot 1 --archipelia X:/archipelia --engine-dir <bundle> --seed-zip <zip> --ap-dir <AP copy with oot_soh.apworld>\n'
   + '      --room-port 38281 --rom-o2r <oot.o2r> --soh-o2r <soh.o2r> [--no-second-game] [--no-extras] [--captures <dir>]\n'
   + '      [--file-select direct|human] [--import-yaml <player YAML, e.g. the Archipelago template>]';
 
@@ -180,8 +180,8 @@ const main = async () => {
     lobby: { address: '', code: '', displayName: opt['display-name'] },
     server: { address: `127.0.0.1:${roomPort}`, password: '' },
     slot,
-    // with --import-yaml no preset unless asked for: ApplyPreset resets every value the import just set
-    options: { preset: opt.preset ?? (opt['import-yaml'] ? '' : 'Ship Beginner'), values: {} },
+    // with --import-yaml no preset unless asked for: the preset would overwrite the Randomizer settings the import just set
+    options: { preset: opt.preset ?? (opt['import-yaml'] ? '' : 'Rando Seed Settings - Beginner'), values: {} },
     fileSelect: opt['file-select'],
     saveSlot: Number(opt['save-slot']),
     resultPath: fwd(resultPath),

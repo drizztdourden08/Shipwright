@@ -100,20 +100,12 @@ void ApplyRules(const json& slotData) {
             }
             continue;
         }
-        switch (rule.kind) {
-            case ApNames::ApValueKind::Direct:
-                SetOption(rule.key, *value);
-                break;
-            case ApNames::ApValueKind::Offset:
-                SetOption(rule.key, *value + rule.offset);
-                break;
-            case ApNames::ApValueKind::Table:
-                if (*value < 0 || static_cast<size_t>(*value) >= rule.tableSize) {
-                    SPDLOG_ERROR("[Archipelia] slot_data {} has unknown value {}", rule.slotKey, *value);
-                } else {
-                    SetOption(rule.key, rule.table[*value]);
-                }
-                break;
+        // The rule table converts both ways (ApNames); the player YAML export uses the inverse.
+        const std::optional<int> index = ApNames::ToSohIndex(rule, *value);
+        if (index.has_value()) {
+            SetOption(rule.key, *index);
+        } else {
+            SPDLOG_ERROR("[Archipelia] slot_data {} has unknown value {}", rule.slotKey, *value);
         }
     }
 }

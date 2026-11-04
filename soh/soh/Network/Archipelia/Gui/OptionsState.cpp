@@ -11,6 +11,7 @@
 #include <spdlog/spdlog.h>
 
 #include "soh/Network/Archipelia/Options/OptionsCVars.h"
+#include "soh/Network/Archipelia/Options/RandoSettingsBridge.h"
 
 namespace Archipelia {
 
@@ -56,7 +57,7 @@ void OptionsState::Reload() {
     schema_.reset();
     loadError_.clear();
     previewValid_ = false;
-    presetValid_ = false;
+    apOnlyKeys_.clear();
     EnsureLoaded();
 }
 
@@ -83,6 +84,7 @@ void OptionsState::LoadSchema() {
     }
     schema_ = std::move(schema);
     values_ = std::make_unique<OptionValues>(*schema_);
+    apOnlyKeys_ = Archipelia::ArchipelagoOnlyKeys(*schema_);
     LoadSavedValues();
 }
 
@@ -112,7 +114,14 @@ void OptionsState::Save() {
         return;
     }
     dirty_ = false;
-    CVarSetString(CVAR_ARCHIPELIA_OPTION_VALUES, values_->ToJson().dump().c_str());
+    // Only the rows the Randomizer tab does not feed; the others come from the tab every time.
+    Json json = Json::object();
+    for (const std::string& key : apOnlyKeys_) {
+        if (const Json* value = values_->Get(key)) {
+            json[key] = *value;
+        }
+    }
+    CVarSetString(CVAR_ARCHIPELIA_OPTION_VALUES, json.dump().c_str());
     Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
 }
 
@@ -145,6 +154,10 @@ const OptionValues& OptionsState::Values() const {
     return *values_;
 }
 
+const std::vector<std::string>& OptionsState::ArchipelagoOnlyKeys() const {
+    return apOnlyKeys_;
+}
+
 uint32_t OptionsState::Revision() const {
     return revision_;
 }
@@ -175,50 +188,6 @@ void OptionsState::ResetAll() {
     }
 }
 
-bool OptionsState::ApplyPreset(const std::string& presetName, std::string& message) {
-    const Preset* preset = values_ ? schema_->FindPreset(presetName) : nullptr;
-    if (preset == nullptr) {
-        message = "There is no preset named \"" + presetName + "\".";
-        return false;
-    }
-    values_->ResetAll();
-    std::vector<std::string> skipped;
-    const size_t applied = values_->ApplyPreset(*preset, &skipped);
-    MarkChanged();
-    message = "Loaded preset \"" + presetName + "\" (" + std::to_string(applied) + " options set).";
-    for (const std::string& line : skipped) {
-        message += "\n  skipped: " + line;
-    }
-    return true;
-}
-
-const std::string& OptionsState::PresetLabel() {
-    if (!values_) {
-        presetLabel_.clear();
-        presetValid_ = false;
-        return presetLabel_;
-    }
-    if (presetValid_ && presetRevision_ == revision_) {
-        return presetLabel_;
-    }
-    presetValid_ = true;
-    presetRevision_ = revision_;
-    presetLabel_ = "Custom";
-    const Json now = values_->ToJson();
-    for (const Preset& preset : schema_->Presets()) {
-        OptionValues candidate(*schema_);
-        candidate.ApplyPreset(preset);
-        if (candidate.ToJson() == now) {
-            presetLabel_ = preset.name;
-            return presetLabel_;
-        }
-    }
-    if (OptionValues(*schema_).ToJson() == now) {
-        presetLabel_ = "Default";
-    }
-    return presetLabel_;
-}
-
 std::string OptionsState::SlotName() const {
     const char* slot = CVarGetString(CVAR_ARCHIPELIA_SLOT_NAME, CVAR_ARCHIPELIA_SLOT_NAME_DEFAULT);
     return slot == nullptr ? "" : slot;
@@ -229,19 +198,40 @@ void OptionsState::SetSlotName(const std::string& slot) {
     Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
 }
 
+bool OptionsState::MergedValues(OptionValues& out) {
+    if (!values_) {
+        return false;
+    }
+    out = *values_;
+    ApplyReading(ReadFromRandomizer(*schema_), out);
+    return true;
+}
+
 const PlayerYamlResult& OptionsState::Preview() {
     const std::string slot = SlotName();
-    if (!previewValid_ || previewRevision_ != revision_ || previewSlot_ != slot) {
+    RandoReading reading;
+    if (values_) {
+        reading = ReadFromRandomizer(*schema_);
+    }
+    if (!previewValid_ || previewRevision_ != revision_ || previewSlot_ != slot || !(previewReading_ == reading)) {
         previewValid_ = true;
         previewRevision_ = revision_;
         previewSlot_ = slot;
         if (values_) {
-            preview_ = RenderPlayerYaml(slot, schema_->Game(), *values_, *schema_);
+            OptionValues merged = *values_;
+            ApplyReading(reading, merged);
+            preview_ = RenderPlayerYaml(slot, schema_->Game(), merged, *schema_);
         } else {
             preview_ = PlayerYamlResult();
         }
+        previewReading_ = std::move(reading);
     }
     return preview_;
+}
+
+const std::vector<std::string>& OptionsState::IgnoredSettings() {
+    Preview();
+    return previewReading_.ignored;
 }
 
 bool OptionsState::ImportYamlText(const std::string& text, std::string& message) {
@@ -256,12 +246,17 @@ bool OptionsState::ImportYamlText(const std::string& text, std::string& message)
     }
     *values_ = parsed.values;
     MarkChanged();
+    // The game options of the file go to the Randomizer tab, where they live.
+    const std::vector<std::string> notes = WriteToRandomizer(parsed.values, *schema_);
     if (!parsed.slot.empty()) {
         SetSlotName(parsed.slot);
     }
     message = "Imported the YAML for slot \"" + parsed.slot + "\".";
     for (const std::string& warning : parsed.warnings) {
         message += "\n  left out: " + warning;
+    }
+    for (const std::string& note : notes) {
+        message += "\n  " + note;
     }
     return true;
 }

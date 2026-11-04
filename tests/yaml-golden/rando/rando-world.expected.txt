@@ -1,0 +1,9 @@
+  closed_forest: deku_only
+  starting_hearts: 10
+  rainbow_bridge: stones
+  rainbow_bridge_stones_required: 4
+  shuffle_skull_tokens: all
+  shuffle_cows: true
+  small_key_shuffle: anywhere
+  start_with_ocarina: fairy_ocarina
+  true_no_logic: true

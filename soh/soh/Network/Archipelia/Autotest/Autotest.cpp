@@ -6,7 +6,7 @@
 //          and goes straight to FileChoose_Init), Volume.Master = 0, DebugEnabled = 0 (no debug save / map select
 //          for file 1). First frame: windowed, at most 640x480 (or the config's "window" size, for captures). The CVars
 //          are never saved by this code; other code that saves CVars writes them to the harness-owned run folder.
-//   join   first frame: importYaml (AutotestImportYaml.cpp), OptionsState preset + values, slot name, then
+//   join   first frame: importYaml (AutotestImportYaml.cpp), SoH Randomizer preset + values, slot name, then
 //          LobbyMode::Start (lobby; with "lobby.auto" a lobby.browse comes first and the first joinable lobby is joined
 //          by its join token) or ArchipeliaService Server mode + Connect (server).
 //   file   AutotestFileSelect.cpp, as soon as File Select's main menu is idle and the AP snapshot is ready; with
@@ -30,6 +30,7 @@
 #include <spdlog/spdlog.h>
 
 #include "soh/Enhancements/enhancementTypes.h"
+#include "soh/Enhancements/Presets/Presets.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Network/Archipelia/ArchipeliaService.h"
 #include "soh/Network/Archipelia/Archipelago/ApClient.h"
@@ -38,6 +39,7 @@
 #include "soh/Network/Archipelia/Lobby/LobbyMode.h"
 #include "soh/Network/Archipelia/Lobby/LobbyProbe.h"
 #include "soh/Network/Archipelia/Options/ApCVars.h"
+#include "soh/Network/Archipelia/Options/RandoSettingsBridge.h"
 #include "soh/SaveManager.h"
 #include "soh/ShipInit.hpp"
 #include "soh/cvar_prefixes.h"
@@ -158,6 +160,33 @@ std::string sYaml;                           // the player YAML of the lobby joi
 std::unique_ptr<Lobby::LobbyProbe> sBrowse;  // the browse of "lobby.auto", until it answers
 void StartLobbyJoin(LobbyMode::JoinRequest request);
 
+// The config's "options.values": rows the Randomizer tab feeds are set through the tab (WriteToRandomizer, as Import
+// YAML does), the Archipelago-only rows on the options page's own values. False (stage failed) on a refused value.
+bool ApplyOptionValues(OptionsState& options) {
+    OptionValues mapped(options.Schema());
+    options.MergedValues(mapped); // start from what the tab holds, so only the named rows change
+    bool anyMapped = false;
+    for (const auto& entry : sConfig.values.items()) {
+        std::string error;
+        if (IsRandoFedKey(entry.key())) {
+            if (!mapped.Set(entry.key(), entry.value(), &error)) {
+                Fail("option " + entry.key() + ": " + error);
+                return false;
+            }
+            anyMapped = true;
+        } else if (!options.SetValue(entry.key(), entry.value(), error)) {
+            Fail("option " + entry.key() + ": " + error);
+            return false;
+        }
+    }
+    if (anyMapped) {
+        for (const std::string& note : WriteToRandomizer(mapped, options.Schema())) {
+            SPDLOG_INFO("[Archipelia] autotest: {}", note);
+        }
+    }
+    return true;
+}
+
 void Join() {
     sJoinStarted = true;
     OptionsState& options = OptionsState::Instance();
@@ -171,16 +200,16 @@ void Join() {
         Fail(message);
         return;
     }
-    if (!sConfig.preset.empty() && !options.ApplyPreset(sConfig.preset, message)) {
-        Fail(message);
-        return;
-    }
-    for (const auto& entry : sConfig.values.items()) {
-        std::string error;
-        if (!options.SetValue(entry.key(), entry.value(), error)) {
-            Fail("option " + entry.key() + ": " + error);
+    if (!sConfig.preset.empty()) {
+        // A SoH preset (the Presets menu), its Randomizer section only: the game options live in the Randomizer tab.
+        if (GetPresetFileContents(sConfig.preset).empty()) {
+            Fail("options.preset: no SoH preset named \"" + sConfig.preset + "\"");
             return;
         }
+        applyPreset(sConfig.preset, { PRESET_SECTION_RANDOMIZER });
+    }
+    if (!ApplyOptionValues(options)) {
+        return;
     }
     options.SetSlotName(sConfig.slot);
 

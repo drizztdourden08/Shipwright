@@ -16,7 +16,7 @@ room) and receives an item in game, tested unattended. Two pieces make that poss
   "lobby": { "address": "127.0.0.1:38290", "code": "K7QM-4XT2", "displayName": "AutoTest" },
   "server": { "address": "127.0.0.1:38281", "password": "" },
   "slot": "SoH1",
-  "options": { "preset": "Ship Beginner", "values": {} },   // applied to the Options page before the YAML is built
+  "options": { "preset": "Rando Seed Settings - Beginner", "values": {} },   // a SoH preset (Randomizer section only) then the values; the YAML is built from the Randomizer tab
   "saveSlot": 1,                         // file 1..3, overwritten
   "resultPath": "C:/.../result.json",
   "commandPath": "C:/.../command.json",
@@ -167,7 +167,7 @@ Board I-13 AC3. At the first frame, before the preset and `options.values` (whic
 options without a row (`start_inventory` ...), other games' sections and `requires`/`triggers` are left out. Result
 `importYaml`: `ok`, `applied` (options of the game section that were taken), `skipped` (the parser's warnings, one line each),
 `errors` (why the import failed: an unreadable file, a parse error, a wrong game), plus the file's `slot` and `game`. A failed
-import ends the run (stage `failed`). With the harness, give no preset (`--preset`), because a preset resets every value first.
+import ends the run (stage `failed`). With the harness, give no preset (`--preset`): the preset would overwrite the Randomizer settings the import just wrote.
 
 ## Flow inside SoH (autotest)
 

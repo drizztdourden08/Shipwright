@@ -1,0 +1,12 @@
+{
+  "description": "Settings at their default that stand for the apworld default: the YAML equals the apworld defaults",
+  "settings": {},
+  "atDefault": {
+    "RSK_FOREST": 2,
+    "RSK_STARTING_AGE": "RO_AGE_CHILD",
+    "RSK_WINCON": "RO_WINCON_DEFEAT_GANON",
+    "RSK_STARTING_HEARTS": 2
+  },
+  "tricks": [],
+  "roundTrip": true
+}

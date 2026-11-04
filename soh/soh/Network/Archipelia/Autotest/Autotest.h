@@ -43,8 +43,8 @@ struct Config {
     std::string serverAddress;
     std::string serverPassword;
     std::string slot;
-    std::string preset;              // empty = keep the current option values
-    Json values = Json::object();    // option key -> value, applied after the preset
+    std::string preset;              // empty = keep the Randomizer tab as it is; else a SoH preset name, Randomizer section only
+    Json values = Json::object();    // option key -> value, applied after the preset: Randomizer-fed rows go to the Randomizer tab
     int saveSlot = 1;                // 1..3, overwritten
     std::filesystem::path resultPath;
     std::filesystem::path commandPath;

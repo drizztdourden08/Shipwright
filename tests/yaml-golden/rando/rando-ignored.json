@@ -1,0 +1,20 @@
+{
+  "description": "Settings the apworld cannot represent, changed from their default: named in the ignored list, no YAML row changes",
+  "settings": {
+    "RSK_FISHSANITY": "RO_FISHSANITY_HYRULE_LOACH",
+    "RSK_KEYRINGS": "RO_KEYRINGS_RANDOM",
+    "RSK_STARTING_AGE": "RO_AGE_RANDOM",
+    "RSK_GANONS_TRIALS": "RO_GANONS_TRIALS_RANDOM_NUMBER",
+    "RSK_WINCON": "RO_WINCON_STONES",
+    "RSK_GANONS_BOSS_KEY": "RO_GANON_BOSS_KEY_OWN_DUNGEON",
+    "RSK_SHUFFLE_BEGGAR": 1,
+    "RSK_SHUFFLE_MASKS": 1,
+    "RSK_ITEM_POOL": 2,
+    "RSK_STARTING_HOOKSHOT": 1,
+    "RSK_MQ_DEKU_TREE": 1,
+    "RSK_SHUFFLE_WEIRD_EGG": "RO_WEIRD_EGG_SKIP_TALON"
+  },
+  "atDefault": {},
+  "tricks": [],
+  "roundTrip": false
+}
