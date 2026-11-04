@@ -96,9 +96,8 @@ const configPath = join(work, 'autotest-config.json');
 const captureDir = opt.captures ? resolve(opt.captures) : null;
 const CAPTURE_WINDOW = { width: 1280, height: 800 }; // the size SoH runs at when captures are asked for
 const lobbyAuto = mode === 'lobby' && opt['lobby-auto'] === true;
-// The Local list of the Lobby page browses the default port; the lobby is shown on the network when the list is used.
+// The lobby is shown on the network when the Lobby page's list is used; SoH's Local list is pointed at its port.
 const listLobby = mode === 'lobby' && (lobbyAuto || captureDir !== null);
-const LOCAL_LOBBY_PORT = 38290;
 
 const startedAt = Date.now();
 const hardDeadline = startedAt + timeoutSeconds * 1000;
@@ -213,13 +212,11 @@ const main = async () => {
   if (!(await portIsFree(roomPort))) throw new Error(`port ${roomPort} is in use (another room or lobby server is running?)`);
 
   if (mode === 'lobby') {
-    if (listLobby && !(await portIsFree(LOCAL_LOBBY_PORT))) throw new Error(`port ${LOCAL_LOBBY_PORT} is in use: the Lobby page lists the Local server on it`);
     lobbyHost = await phase('start archipelia server', () => startLobbyServer({
       main: join(archipelia, 'apps/desktop/dist/server/main.mjs'),
       dataDir: join(work, 'archipelia-data'),
       engineDir,
       logDir,
-      port: listLobby ? LOCAL_LOBBY_PORT : undefined,
     }));
     lobbyInfo = await phase('create lobby', () => createLobby(lobbyHost.admin, {
       engine: { id: engineJson.id, ap: engineJson.apVersion, python: engineJson.pythonVersion },
@@ -228,6 +225,7 @@ const main = async () => {
       listed: listLobby,
     }));
     config.lobby.address = `127.0.0.1:${lobbyHost.port}`;
+    if (listLobby) config.lobby.localPort = lobbyHost.port; // the Local list (setup-auto.png) browses this server
     if (lobbyAuto) config.lobby.auto = true; // SoH browses the server and joins the first joinable lobby
     else config.lobby.code = lobbyInfo.code;
     onCleanup('lobby server', () => stopLobbyServer(lobbyHost, lobbyInfo.id));

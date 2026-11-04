@@ -38,6 +38,10 @@ room) and receives an item in game, tested unattended. Two pieces make that poss
   the server calls joinable, by its join token. It fails with `no joinable lobby on <address>` when there is none, and
   with the server's error when the server is older than lobby-protocol 1.5.0 (`browse-unsupported`).
 
+Optional `"localPort": 38290` sets the port the Lobby page's Local list browses (`localhost:<port>`, CVar
+`gSettings.Archipelia.Lobby.LocalPort`, default 38290). The harness points it at its own lobby server, so another
+Archipelia on this computer may keep the default port.
+
 ## Result (SoH writes, atomically: temp file + rename, at least once per second)
 
 ```json

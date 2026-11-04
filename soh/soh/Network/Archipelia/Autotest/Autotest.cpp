@@ -38,6 +38,7 @@
 #include "soh/Network/Archipelia/Archipelago/ApClient.h"
 #include "soh/Network/Archipelia/Archipelago/ApSave.h"
 #include "soh/Network/Archipelia/Gui/OptionsState.h"
+#include "soh/Network/Archipelia/Lobby/LobbyCVars.h"
 #include "soh/Network/Archipelia/Lobby/LobbyMode.h"
 #include "soh/Network/Archipelia/Lobby/LobbyProbe.h"
 #include "soh/Network/Archipelia/Options/ApCVars.h"
@@ -137,6 +138,10 @@ void ApplyBootCVars() {
     if (sConfig.deathLink) {
         // ApClient::Connect reads it for the DeathLink tag; ApGameBridge sends and applies deaths only while it is on
         CVarSetInteger(CVAR_AP_DEATH_LINK, 1);
+    }
+    if (sConfig.lobbyLocalPort > 0) {
+        // the harness's lobby server, when the default port is taken by another Archipelia on this computer
+        CVarSetInteger(CVAR_LOBBY_LOCAL_PORT, sConfig.lobbyLocalPort);
     }
 }
 

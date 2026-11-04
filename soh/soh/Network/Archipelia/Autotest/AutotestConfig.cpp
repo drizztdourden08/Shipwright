@@ -131,6 +131,7 @@ bool LoadConfig(const std::filesystem::path& file, Config* config, std::string* 
     config->lobbyJoinToken = StringAt(lobby, "joinToken");
     const auto lobbyAuto = lobby.find("auto");
     config->lobbyAuto = lobbyAuto != lobby.end() && lobbyAuto->is_boolean() && lobbyAuto->get<bool>();
+    config->lobbyLocalPort = IntAt(lobby, "localPort", 0);
     config->displayName = StringAt(lobby, "displayName");
     const Json server = root.value("server", Json::object());
     config->serverAddress = StringAt(server, "address");

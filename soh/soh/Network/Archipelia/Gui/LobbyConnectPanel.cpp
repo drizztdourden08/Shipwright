@@ -41,7 +41,6 @@ const ImVec4 kRed(0.95f, 0.30f, 0.30f, 1.0f);
 enum Location { kLocal = 0, kLan = 1, kRemote = 2 };
 enum ConnectMode { kAuto = 0, kManual = 1 };
 
-constexpr const char* kLocalServer = "localhost:38290";
 constexpr const char* kNamePlaceholder = "Player Name / Slot Name";
 
 // ---- Fields -----------------------------------------------------------------------------------------------------
@@ -209,7 +208,7 @@ void DrawAutoList(int location) {
     // The servers to ask: this computer, or the ones heard on the network (a scan that runs as long as the page is drawn).
     std::vector<std::string> servers;
     if (location == kLocal) {
-        servers.push_back(kLocalServer);
+        servers.push_back("localhost:" + std::to_string(CVarGetInteger(CVAR_LOBBY_LOCAL_PORT, Lobby::kDefaultPort)));
     } else {
         if (!discovery.Running() && discovery.Error().empty()) {
             discovery.Start(true);
