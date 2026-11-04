@@ -171,24 +171,6 @@ void LobbyBrowser::SetServers(const std::vector<std::string>& addresses) {
     d.slots = std::move(next);
 }
 
-void LobbyBrowser::RefreshNow() {
-    for (Slot& slot : mImpl->slots) {
-        if (!slot.probe) {
-            mImpl->Start(slot);
-        }
-    }
-}
-
-bool LobbyBrowser::Loading() {
-    Tick();
-    for (const Slot& slot : mImpl->slots) {
-        if (slot.probe) {
-            return true;
-        }
-    }
-    return false;
-}
-
 std::vector<ServerListing> LobbyBrowser::Listings() {
     Tick();
     std::vector<ServerListing> out;

@@ -51,10 +51,6 @@ class LobbyBrowser {
     // The servers to browse (host[:port]); empty browses nothing. A server already browsed keeps its listing; one
     // that is new is asked at once; one that left the list is forgotten.
     void SetServers(const std::vector<std::string>& addresses);
-    // Asks every browsed server now instead of at the next refresh (the Refresh button).
-    void RefreshNow();
-    // True while a browse is on its way: the first answer of a server, or a refresh.
-    bool Loading();
     // One listing per server, in the order of SetServers.
     std::vector<ServerListing> Listings();
 

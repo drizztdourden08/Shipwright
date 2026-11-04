@@ -15,6 +15,7 @@
 #include "soh/Network/Archipelia/Gui/ApHintWindow.h"
 #include "soh/Network/Archipelia/Gui/ApStatusOverlay.h"
 #include "soh/Network/Archipelia/Gui/LobbyConnectPanel.h"
+#include "soh/Network/Archipelia/Gui/PageLayout.h"
 #include "soh/Network/Archipelia/Options/ApCVars.h"
 #include "soh/SohGui/SohGui.hpp"
 #include "soh/SohGui/UIWidgets.hpp"
@@ -50,11 +51,7 @@ void Follow(FieldState& field, const std::string& stored) {
 bool DrawField(const char* label, const char* id, FieldState& field, bool secret, bool disabled, const char* hint) {
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(label);
-    InputOptions options = InputOptions().Color(THEME_COLOR).Size(ImVec2(FitWidth(20.0f), 0));
-    options.disabled = disabled;
-    options.secret = secret;
-    options.placeholder = hint;
-    if (InputString(id, &field.text, options)) {
+    if (PlaceholderInput(id, &field.text, FitWidth(24.0f), hint, secret, disabled)) {
         field.synced = field.text;
         return true;
     }
@@ -178,54 +175,42 @@ void DrawSeedBanner() {
     }
 }
 
-// Column "Connect" in server mode: address, name and password, then Connect or Disconnect.
-void DrawServerConnect() {
+static bool ServerActive() {
+    const Status status = ArchipeliaService::GetInstance().GetStatus();
+    return status == Status::Connecting || status == Status::Connected;
+}
+
+bool ServerInRoom() {
+    return ArchipeliaService::GetInstance().GetStatus() == Status::Connected;
+}
+
+// Left panel in server mode: only the name (the player YAML name, the same CVar as in lobby mode).
+void DrawServerConfig() {
+    DrawNameRow(ServerActive());
+}
+
+// The container in server mode: the address and password (read-only while connected), the save file the room is
+// bound to, the seed step and the client toggles.
+void DrawServerPane() {
     ArchipeliaService& service = ArchipeliaService::GetInstance();
-    const Status status = service.GetStatus();
-    const bool active = status == Status::Connecting || status == Status::Connected;
+    const bool active = ServerActive();
 
     static FieldState sAddress;
-    static FieldState sSlot;
     static FieldState sPassword;
 
-    // The name is the player YAML name (the Options CVar); the service reads and writes that one.
     Follow(sAddress, service.GetAddress());
-    Follow(sSlot, service.GetSlotName());
     Follow(sPassword, service.GetPassword());
 
     if (DrawField("Address", "##ApAddress", sAddress, false, active, AP_DEFAULT_SERVER_ADDRESS)) {
         service.SetAddress(sAddress.text);
-    }
-    if (DrawField("Name", "##ApSlotName", sSlot, false, active, "Player name in the room")) {
-        service.SetSlotName(sSlot.text);
     }
     if (DrawField("Password", "##ApPassword", sPassword, true, active, "Leave empty if the room has none")) {
         service.SetPassword(sPassword.text);
     }
 
     Spacer(4.0f);
-    if (active) {
-        if (Button("Disconnect##ApDisconnect", ButtonOptions().Size(Sizes::Inline).Color(Colors::Red))) {
-            service.Disconnect();
-        }
-    } else {
-        ButtonOptions connect = ButtonOptions().Size(Sizes::Inline).Color(THEME_COLOR);
-        connect.disabled = sAddress.text.empty() || sSlot.text.empty();
-        connect.disabledTooltip = "Enter an address and a name first.";
-        if (Button("Connect##ApConnect", connect)) {
-            service.Connect();
-        }
-    }
-}
-
-// Column "Session" in server mode: the connection state, the save file it is bound to, the seed step and the client
-// toggles.
-void DrawServerSession() {
-    DrawStatusLine(ArchipeliaService::GetInstance());
     DrawBoundLine();
     DrawSeedBanner();
-    Spacer(4.0f);
-    DrawWindowButtons();
 
     ImGui::Separator();
     if (CVarCheckbox("Death Link##ApDeathLink", CVAR_AP_DEATH_LINK,
@@ -241,6 +226,32 @@ void DrawServerSession() {
                  CheckboxOptions().DefaultValue(true).Color(THEME_COLOR));
     CVarCheckbox("Console shows only my events##ApLimitConsole", CVAR_AP_LIMIT_CONSOLE,
                  CheckboxOptions().Tooltip("Hide the lines about other players' items and chat.").Color(THEME_COLOR));
+}
+
+// The line under the container: the connection status on the left, Connect (Disconnect while connected) on the right.
+void DrawServerAction() {
+    ArchipeliaService& service = ArchipeliaService::GetInstance();
+    const ImVec2 buttonSize(ActionButtonWidth(), 0.0f);
+    if (!BeginActionLine("##ApServerAction")) {
+        return;
+    }
+    DrawStatusLine(service);
+    NextActionCell();
+    if (ServerActive()) {
+        if (Button("Disconnect##ApDisconnect", ButtonOptions().Size(buttonSize).Color(Colors::Red))) {
+            service.Disconnect();
+        }
+    } else {
+        // Highlighted once the address and the name are filled.
+        const bool ready = !service.GetAddress().empty() && !service.GetSlotName().empty();
+        ButtonOptions connect = ButtonOptions().Size(buttonSize).Color(ready ? THEME_COLOR : Colors::Gray);
+        connect.disabled = !ready;
+        connect.disabledTooltip = "Enter an address and a name first.";
+        if (Button("Connect##ApConnect", connect)) {
+            service.Connect();
+        }
+    }
+    EndActionLine();
 }
 
 } // namespace Archipelia

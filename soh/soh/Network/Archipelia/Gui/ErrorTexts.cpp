@@ -52,7 +52,7 @@ const std::map<std::string, Row>& LobbyRows() {
         { "game-not-allowed", { "This lobby does not take that game.",
                                 "Use a slot of a game the lobby lists, or ask the host.", true } },
         { "slot-name-taken", { "Another slot in this lobby already has that name.",
-                               "Change your name in the Connect column and join again.", false } },
+                               "Change your name in the Name field and join again.", false } },
         { "upload-unexpected", { "The lobby did not expect that file.", "Leave the lobby and join again.", true } },
         { "upload-too-large", { "A file is larger than this lobby accepts.",
                                 "Ask the host to raise the limit, or use a smaller file.", true } },
