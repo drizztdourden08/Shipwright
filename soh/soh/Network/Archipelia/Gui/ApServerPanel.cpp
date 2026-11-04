@@ -7,6 +7,7 @@
 #include <ship/window/gui/Gui.h>
 
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
+#include "soh/Network/Archipelia/Archipelago/ApAutoSeed.h"
 #include "soh/Network/Archipelia/Archipelago/ApClient.h"
 #include "soh/Network/Archipelia/Archipelago/ApFileSelect.h"
 #include "soh/Network/Archipelia/ArchipeliaService.h"
@@ -135,47 +136,40 @@ void DrawWindowButtons() {
     }
 }
 
-// The seed step of the human flow: "Prepare seed", then File Select. A ready snapshot is turned into a seed by hand;
-// the prepared seed stays usable on File Select (ApFileSelect.cpp) while the player creates a Randomizer file.
+// The seed step: the room's seed is built by itself on File Select (Archipelago/ApAutoSeed.cpp), so this only says what
+// to do next. The buttons are for the two cases where it did not happen: a build that failed, and a seed the player
+// generated over the room's one (never rebuilt unless asked).
 void DrawSeedBanner() {
     if (ApSave::IsBound()) {
         return;
     }
     const ApClient& client = ApClient::GetInstance();
-    static std::string sBuildError;
     const bool pending = ApSeedBuilder::HasPending();
     if (pending && ApFileSelect::PendingSeedIsActive()) {
         ImGui::PushStyleColor(ImGuiCol_Text, kGreen);
-        ImGui::TextWrapped("Seed ready. Go to the file select screen, pick an empty file, choose the Randomizer "
-                           "quest and select Start Randomizer. The new file plays this room.");
+        ImGui::TextWrapped("Seed ready. On the file select screen pick an empty file, choose the Randomizer quest and "
+                           "Start Randomizer.");
         ImGui::PopStyleColor();
+        return;
+    }
+    const std::string& error = ApAutoSeed::LastError();
+    if (!error.empty()) {
+        ImGui::PushTextWrapPos(0.0f);
+        WrappedColored(kRed, "The room's seed could not be built: %s", error.c_str());
+        ImGui::PopTextWrapPos();
+        if (Button("Try again##ApSeedAgain", ButtonOptions().Size(Sizes::Inline).Color(THEME_COLOR))) {
+            ApAutoSeed::BuildAgain();
+        }
         return;
     }
     if (pending) {
-        ImGui::PushStyleColor(ImGuiCol_Text, kYellow);
-        ImGui::TextWrapped("Another randomizer seed replaced the prepared one. Prepare it again to play this room.");
-        ImGui::PopStyleColor();
-    } else if (!client.IsSnapshotReady()) {
-        return;
-    }
-    if (GameInteractor::IsSaveLoaded()) {
-        WrappedDisabled("Return to the file select screen to prepare a new seed.");
-        return;
-    }
-    const char* label = pending ? "Prepare seed again##ApPrepareSeed" : "Prepare seed##ApPrepareSeed";
-    if (Button(label, ButtonOptions().Size(Sizes::Inline).Color(THEME_COLOR))) {
-        sBuildError.clear();
-        // The connected room when there is one, otherwise the room the pending seed came from.
-        const ApSnapshot& snapshot =
-            client.IsSnapshotReady() ? client.GetSnapshot() : *ApSeedBuilder::PendingSnapshot();
-        if (!ApSeedBuilder::Build(snapshot, &sBuildError) && sBuildError.empty()) {
-            sBuildError = "The room data could not be turned into a seed.";
+        WrappedColored(kYellow, "Another randomizer seed replaced the room's seed.");
+        if (Button("Use the room's seed again##ApSeedAgain", ButtonOptions().Size(Sizes::Inline).Color(THEME_COLOR))) {
+            ApAutoSeed::BuildAgain();
         }
-    }
-    if (!sBuildError.empty()) {
-        ImGui::PushTextWrapPos(0.0f);
-        WrappedColored(kRed, "%s", sBuildError.c_str());
-        ImGui::PopTextWrapPos();
+    } else if (client.IsSnapshotReady()) {
+        WrappedDisabled(GameInteractor::IsSaveLoaded() ? "Return to the file select screen: the room's seed is built there."
+                                                       : "Building the room's seed...");
     }
 }
 

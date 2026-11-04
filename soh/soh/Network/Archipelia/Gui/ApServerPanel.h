@@ -25,8 +25,9 @@ bool ServerInRoom();
 // The Hints, Console and Status overlay window toggles on one row (shared by the server and the lobby session).
 void DrawWindowButtons();
 
-// The seed step shared by the server and the lobby session: the "Prepare seed" button before a seed exists, and the
-// instructions for File Select once it does (nothing when the loaded file is already bound).
+// The seed step shared by the server and the lobby session: what to do next on File Select once the room's seed is built
+// by itself (ApAutoSeed), and the Try again / Use the room's seed again buttons for a failed or replaced seed (nothing
+// when the loaded file is already bound).
 void DrawSeedBanner();
 
 // Which save file this room is tied to (shared by the server and the lobby session).

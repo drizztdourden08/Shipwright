@@ -149,7 +149,7 @@ deaths, and ignores a Bounce whose `data.source` is its own slot name, so a deat
   `ApSeedBuilder::Build`, then performs the calls the screens end in (erase the slot, default name, Randomizer quest,
   `Sram_InitSave`, then `FileChoose_LoadGame` through the select mode). Overwrites an occupied `saveSlot`.
 - **`human`** (`Autotest/AutotestFileSelectHuman.cpp`, board I-9 AC4): proves the path a player takes. Once the AP snapshot
-  is ready it calls the function the server panel's **Prepare seed** button calls (`ApSeedBuilder::Build`), and from then on
+  is ready it takes the seed that `Archipelago/ApAutoSeed.cpp` built by itself on File Select (and builds it only if that has not happened; no second build), and from then on
   only presses buttons on controller 0. `ApFileSelect.cpp` keeps the prepared seed alive meanwhile, exactly as for a player;
   the run checks `PendingSeedIsActive()` before Start Randomizer. The press is added to controller 0's input for one frame
   at the top of `FileChoose_Main` (`OnFileChooseMain`, after the pad read, before the menu reads `press`/`rel.stick`), the
