@@ -17,6 +17,7 @@
 #include "soh/Network/Archipelia/Gui/LobbyProgressLog.h"
 #include "soh/Network/Archipelia/Gui/LobbySummary.h"
 #include "soh/Network/Archipelia/Gui/OptionsState.h"
+#include "soh/Network/Archipelia/Gui/PageLayout.h"
 #include "soh/Network/Archipelia/Lobby/LobbyCVars.h"
 #include "soh/Network/Archipelia/Lobby/LobbyMessages.h"
 #include "soh/Network/Archipelia/Lobby/LobbyMode.h"
@@ -228,7 +229,7 @@ void Join(const LobbyChoice& choice) {
     sLog.Add(LogMark::Wait, "Connecting to the lobby");
 }
 
-// The lobby state once per frame: the Connect column draws first and does it, the Session column reuses the result.
+// The lobby state once per frame: the first part of the page that draws does it, the others reuse the result.
 LobbyView sView;
 bool sActive = false; // a lobby session runs (or a join was just accepted)
 int sSyncedFrame = -1;
@@ -251,85 +252,115 @@ void Sync() {
     sActive = IsActive(sView.phase) || sStarting;
 }
 
-} // namespace
-
-void DrawLobbyJoin() {
-    Sync();
-    const LobbyView& view = sView;
-    const bool active = sActive;
-    OptionsState& options = OptionsState::Instance();
-
-    // The connection hierarchy (Lobby on, Connection, list or address and code, lobby, seat, name). While a session
-    // runs it shows the values read-only.
-    const LobbyChoice choice = DrawLobbyConnect(active, view);
+// The Archipelago connection to the host's room, with Disconnect room and the seed step. After Leave lobby the room
+// can still be connected.
+void DrawRoomBlock() {
     Spacer(4.0f);
-
-    const PlayerYamlResult& yaml = options.Preview();
-    if (!yaml.ok && !active) {
-        ImGui::PushTextWrapPos(0.0f);
-        WrappedColored(kYellow, "The player YAML is not valid yet: %s",
-                           yaml.issues.empty() ? "see the Archipelago options." : yaml.issues.front().c_str());
-        ImGui::PopTextWrapPos();
-    }
-
-    ButtonOptions join = ButtonOptions().Size(Sizes::Inline).Color(THEME_COLOR);
-    join.disabled = active || !choice.ready || !yaml.ok;
-    join.disabledTooltip = active ? "You are already in a lobby."
-                                  : (!choice.ready ? choice.missing.c_str()
-                                                   : "Fix the player YAML in the Archipelago options.");
-    join.tooltip = "Safe to close SoH after joining: joining again resumes this seat.";
-    if (Button("Join lobby##ApLobbyJoin", join)) {
-        Join(choice);
-    }
-    ImGui::SameLine();
-    ButtonOptions leave = ButtonOptions().Size(Sizes::Inline).Color(Colors::Red);
-    const bool hasSeat = LobbyMode::HasSavedSeat(choice.address, choice.lobby);
-    leave.disabled = view.phase == LobbyPhase::Idle && !hasSeat && !sStarting;
-    leave.disabledTooltip = "You are not in a lobby.";
-    leave.tooltip = "Leaves the lobby. A room that already started keeps its Archipelago connection: use Disconnect "
-                    "room to close that too.";
-    if (Button("Leave lobby##ApLobbyLeave", leave)) {
-        const bool keeping = LobbyMode::HasRoom();
-        LobbyMode::Leave(true);
-        sStarting = false;
-        sLog.Clear();
-        if (keeping) {
-            sLog.Add(LogMark::Ok, "Left the lobby. The Archipelago connection to the room stays open.");
+    DrawRoomConnection();
+    if (LobbyMode::HasRoom()) {
+        if (Button("Disconnect room##ApLobbyDisconnectRoom", ButtonOptions().Size(Sizes::Inline).Color(Colors::Red))) {
+            LobbyMode::DisconnectRoom();
+            sLog.Add(LogMark::Ok, "Disconnected from the room.");
         }
     }
+    DrawSeedBanner();
 }
 
-void DrawLobbySession() {
+// What Join lobby does with the page's choice; set by DrawLobbyPane in every frame, read by DrawLobbyAction.
+LobbyChoice sChoice;
+
+} // namespace
+
+void DrawLobbyConfig() {
+    Sync();
+    DrawLobbyConfigRows(sActive);
+    DrawNameRow(sActive);
+}
+
+void DrawLobbyPane() {
     Sync();
     const LobbyView& view = sView;
+    sChoice = DrawLobbyConnect(sActive, view);
+    if (!sActive) {
+        // The lobbies or the fields were drawn by DrawLobbyConnect; a saved seat can be forgotten here.
+        if (LobbyMode::HasSavedSeat(sChoice.address, sChoice.lobby)) {
+            WrappedDisabled("You have a saved seat in this lobby: Join lobby resumes it.");
+            if (Button("Forget saved seat##ApLobbyForgetSeat", ButtonOptions().Size(Sizes::Inline).Color(Colors::Red))) {
+                LobbyMode::Leave(true);
+                sStarting = false;
+                sLog.Clear();
+            }
+        }
+        if (LobbyMode::HasRoom()) {
+            ImGui::Separator();
+            DrawRoomBlock(); // the room of a lobby that was left stays connected until Disconnect room
+        }
+        DrawLog(); // how the last join went
+        return;
+    }
 
     DrawSteps(view);
+    DrawSessionValues(sChoice.address, sChoice.lobbyLabel, sChoice.name);
     if (view.phase == LobbyPhase::Started) {
         DrawRoomSummary(view);
+    }
+    if (view.phase == LobbyPhase::Started || LobbyMode::HasRoom()) {
+        DrawRoomBlock();
+    }
+    DrawLog();
+}
+
+void DrawLobbyAction() {
+    Sync();
+    const LobbyView& view = sView;
+    OptionsState& options = OptionsState::Instance();
+    const PlayerYamlResult& yaml = options.Preview();
+    const ImVec2 buttonSize(ActionButtonWidth(), 0.0f);
+
+    if (!BeginActionLine("##ApLobbyAction")) {
+        return;
     }
     DrawStatusHeader(view);
     const std::string error = LobbyMode::LastError();
     if (!error.empty() && view.phase != LobbyPhase::Failed && view.phase != LobbyPhase::Started) {
-        ImGui::PushTextWrapPos(0.0f);
-        ImGui::TextColored(kRed, "%s", error.c_str());
-        ImGui::PopTextWrapPos();
+        WrappedColored(kRed, "%s", error.c_str());
+    }
+    if (!yaml.ok && !sActive) {
+        WrappedColored(kYellow, "The player YAML is not valid yet: %s",
+                       yaml.issues.empty() ? "see the Archipelago options." : yaml.issues.front().c_str());
     }
 
-    if (view.phase == LobbyPhase::Started || (view.phase == LobbyPhase::Idle && LobbyMode::HasRoom())) {
-        Spacer(4.0f);
-        DrawRoomConnection(); // after Leave lobby the room can still be connected
-        if (LobbyMode::HasRoom()) {
-            if (Button("Disconnect room##ApLobbyDisconnectRoom",
-                       ButtonOptions().Size(Sizes::Inline).Color(Colors::Red))) {
-                LobbyMode::DisconnectRoom();
-                sLog.Add(LogMark::Ok, "Disconnected from the room.");
+    NextActionCell();
+    if (sActive) {
+        ButtonOptions leave = ButtonOptions().Size(buttonSize).Color(Colors::Red);
+        leave.tooltip = "Leaves the lobby. A room that already started keeps its Archipelago connection: use "
+                        "Disconnect room to close that too.";
+        if (Button("Leave lobby##ApLobbyLeave", leave)) {
+            const bool keeping = LobbyMode::HasRoom();
+            LobbyMode::Leave(true);
+            sStarting = false;
+            sLog.Clear();
+            if (keeping) {
+                sLog.Add(LogMark::Ok, "Left the lobby. The Archipelago connection to the room stays open.");
             }
         }
-        DrawSeedBanner();
+    } else {
+        // Highlighted once a lobby is picked (Auto) or the fields are filled (Manual).
+        const bool ready = sChoice.ready && yaml.ok;
+        ButtonOptions join = ButtonOptions().Size(buttonSize).Color(ready ? THEME_COLOR : Colors::Gray);
+        join.disabled = !ready;
+        join.disabledTooltip = !sChoice.ready ? sChoice.missing : "Fix the player YAML in the Archipelago options.";
+        join.tooltip = "Safe to close SoH after joining: joining again resumes this seat.";
+        if (Button("Join lobby##ApLobbyJoin", join)) {
+            Join(sChoice);
+        }
     }
-    DrawLog();
-    Spacer(4.0f);
-    DrawWindowButtons();
+    EndActionLine();
+}
+
+bool LobbyInRoom() {
+    Sync();
+    return sView.phase == LobbyPhase::Started || LobbyMode::HasRoom();
 }
 
 } // namespace Archipelia

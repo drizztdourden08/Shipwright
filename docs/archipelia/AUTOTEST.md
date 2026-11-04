@@ -110,12 +110,16 @@ and run one at a time:
 
 1. **Show**: `options`, `lobby` and `server` all open the F1 menu on the one Archipelia page (the CVars
    `gSettings.Menu.ActiveHeader` and `gSettings.Menu.ArchipeliaSidebarSection`, as `ShowRandomizerSettingsMenu` does,
-   then `SohMenu::Show`). The header has no left menu; the page has three columns: Connect, Session and the Archipelago
-   options (with the YAML preview). The first two draw the lobby or the server parts of the current connection mode;
-   switching the mode would disconnect, so `lobby` in server mode shows the server parts and the other way round, and
-   the entry's `panel` says which mode was drawn. `console` and `hints` close the menu and show the Archipelia Console
-   or Hints window.
-   The optional `lobbyConnect` (menu pages) puts the Connect column's draft on Local with Auto or Manual for the capture
+   then `SohMenu::Show`). The header has no left menu; the page has two rows. Row 1 has two columns: the configuration
+   panel on the left (Connection type, then Configuration: Lobby on, Connection Auto/Manual, Name) and the big
+   container on the right (the lobby list in Auto, the host / port / lobby code fields in Manual, the server fields in
+   server mode, the session once joined), with the status line and the Join lobby / Connect button under it. Row 2 is
+   the collapsible "Archipelago options" (closed by default, remembered in `Archipelia.OptionsOpen`; the YAML preview is
+   in it). Row 1 draws the lobby or the server parts of the current connection mode; switching the mode would
+   disconnect, so `lobby` in server mode shows the server parts and the other way round, and the entry's `panel` says
+   which mode was drawn. `options` also opens row 2 and scrolls it into view for the grab, and puts the CVar back
+   afterwards. `console` and `hints` close the menu and show the Archipelia Console or Hints window.
+   The optional `lobbyConnect` (menu pages) puts the connection draft on Local with Auto or Manual for the capture
    (the `Archipelia.Lobby.Location` and `Archipelia.Lobby.ConnectMode` CVars; they go back afterwards), so a held join
    can be captured as a player sees it. The entry then also carries `lobbyConnect`.
 2. **Settle**: at least 10 game frames and 1.5 s, so ImGui lays out and sizes the windows. With `lobbyConnect: "auto"`

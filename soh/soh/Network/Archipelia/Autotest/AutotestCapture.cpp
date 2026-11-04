@@ -1,15 +1,16 @@
 // Archipelia autotest: the "capture" command (docs/archipelia/AUTOTEST.md, "Captures").
 //
 // {"cmd": "capture", "page": "options|lobby|server|console|hints", "path": "C:/.../options.png",
-//  "lobbyConnect": "auto|manual"}   (optional, menu pages: the Connect column's draft, on Local; restored afterwards)
+//  "lobbyConnect": "auto|manual"}   (optional, menu pages: the connection draft, on Local; restored afterwards)
 //
 // Flow, one request at a time, driven by TickCapture on the game thread:
 //   show    options / lobby / server: the F1 menu on the Archipelia page (the CVars SohGui::ShowRandomizerSettingsMenu
-//           uses: gSettings.Menu.ActiveHeader and the section's sidebar CVar). It is one page with three columns
-//           (Connect, Session, Archipelago options), so the three names show the same page; the Connect and Session
-//           columns draw the lobby parts in lobby mode and the server parts in server mode (switching the mode would
-//           disconnect, so the page shows the run's mode; the result says which in "panel"). console / hints: the
-//           Archipelia Console or Hints window, menu closed.
+//           uses: gSettings.Menu.ActiveHeader and the section's sidebar CVar). It is one page with two rows (the
+//           configuration panel and the container; the collapsible Archipelago options), so the three names show the
+//           same page; the first row draws the lobby parts in lobby mode and the server parts in server mode
+//           (switching the mode would disconnect, so the page shows the run's mode; the result says which in
+//           "panel"). "options" also opens the Archipelago options row and scrolls it into view (the CVar goes back
+//           afterwards). console / hints: the Archipelia Console or Hints window, menu closed.
 //   settle  at least kSettleFrames game frames and kSettleTime, so ImGui has laid out and sized the windows. With
 //           "lobbyConnect": "auto" also until the lobby list has an answer (at most kBrowseWait).
 //   grab    the capture GuiWindow queues the frame grab in the next ImGui frame (AutotestCaptureGpu.cpp).
@@ -32,8 +33,10 @@
 #include "soh/Network/Archipelia/ArchipeliaService.h"
 #include "soh/Network/Archipelia/Gui/ApConsoleWindow.h"
 #include "soh/Network/Archipelia/Gui/ApHintWindow.h"
+#include "soh/Network/Archipelia/Gui/OptionsPanel.h"
 #include "soh/Network/Archipelia/Lobby/LobbyBrowser.h"
 #include "soh/Network/Archipelia/Lobby/LobbyCVars.h"
+#include "soh/Network/Archipelia/Options/OptionsCVars.h"
 #include "soh/SohGui/SohGui.hpp"
 #include "soh/cvar_prefixes.h"
 
@@ -54,7 +57,7 @@ constexpr const char* kSidebarCVar = CVAR_SETTING("Menu.ArchipeliaSidebarSection
 struct Request {
     std::string page;
     std::filesystem::path path;
-    std::string lobbyConnect; // "", "auto" or "manual": put the Connect column's draft on Local + this before the page shows
+    std::string lobbyConnect; // "", "auto" or "manual": put the connection draft on Local + this before the page shows
 };
 
 enum class Phase { Idle, Settling, Grabbing };
@@ -74,9 +77,11 @@ struct Saved {
     bool menu = false;
     bool console = false;
     bool hints = false;
-    bool draft = false; // the Connect draft was changed (lobbyConnect)
+    bool draft = false; // the connection draft was changed (lobbyConnect)
     int connectMode = kUnset;
     int location = kUnset;
+    bool optionsRow = false; // the Archipelago options row was opened for the "options" page
+    int optionsOpen = kUnset;
 } sSaved;
 
 bool IsPage(const std::string& page) {
@@ -118,6 +123,13 @@ void ShowPage(const std::string& page) {
         CVarSetInteger(CVAR_LOBBY_LOCATION, 0); // Local
         CVarSetInteger(CVAR_LOBBY_CONNECT_MODE, sCurrent.lobbyConnect == "manual" ? 1 : 0);
     }
+    sSaved.optionsRow = page == "options";
+    if (sSaved.optionsRow) {
+        // the Archipelago options row is collapsed by default: open it and bring it into view for the grab
+        sSaved.optionsOpen = CVarGetInteger(CVAR_ARCHIPELIA_OPTIONS_OPEN, kUnset);
+        CVarSetInteger(CVAR_ARCHIPELIA_OPTIONS_OPEN, 1);
+        ScrollToOptionsSection();
+    }
     if (menuPage) {
         CVarSetString(kHeaderCVar, "Archipelia");
         CVarSetString(kSidebarCVar, "Archipelia"); // the one page of the header
@@ -155,6 +167,10 @@ void RestorePage() {
         RestoreInteger(CVAR_LOBBY_CONNECT_MODE, sSaved.connectMode);
         RestoreInteger(CVAR_LOBBY_LOCATION, sSaved.location);
         sSaved.draft = false;
+    }
+    if (sSaved.optionsRow) {
+        RestoreInteger(CVAR_ARCHIPELIA_OPTIONS_OPEN, sSaved.optionsOpen);
+        sSaved.optionsRow = false;
     }
     RestoreString(kHeaderCVar, sSaved.header);
     RestoreString(kSidebarCVar, sSaved.sidebar);
