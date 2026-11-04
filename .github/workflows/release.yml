@@ -89,14 +89,21 @@ jobs:
       uses: actions/attest-build-provenance@v3
       with:
         subject-path: build/archipelia-apworld/oot_soh.apworld
+    - name: Attest archipelia.json
+      id: attest-release
+      uses: actions/attest-build-provenance@v3
+      with:
+        subject-path: build/archipelia-apworld/archipelia.json
     - name: Save the Sigstore bundles
       env:
         BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        RELEASE_BUNDLE: ${{ steps.attest-release.outputs.bundle-path }}
       run: |
         # One attestation covers every copy (same sha256). Save it under oot_soh.apworld.sigstore.json and under the
         # bundle name the manifest gives each build.
         cd build/archipelia-apworld
         cp "$BUNDLE" oot_soh.apworld.sigstore.json
+        cp "$RELEASE_BUNDLE" archipelia.json.sigstore.json
         node -e "for (const build of JSON.parse(require('fs').readFileSync('oot_soh.apworld.json', 'utf8')).builds) console.log(build.bundle)" |
           while IFS= read -r bundle_name; do cp "$BUNDLE" "$bundle_name"; done
         sha256sum oot_soh*.apworld
@@ -317,9 +324,13 @@ jobs:
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
+        # Archipelia reads only the newest stable release: a prerelease only when the tag has a "-" (v0.2.0-rc.1).
+        # apworld/* holds the apworlds, their bundles, archipelia.json (+ bundle), the thumbnail and the description.
+        flags=()
+        if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
         gh release create "$GITHUB_REF_NAME" release/* apworld/* \
           --repo "$GITHUB_REPOSITORY" \
           --title "$GITHUB_REF_NAME" \
           --generate-notes \
-          --prerelease \
+          "${flags[@]}" \
           --verify-tag
