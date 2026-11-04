@@ -68,6 +68,8 @@ static void DrawRandomizerLink() {
         CVarSetString(CVAR_SETTING("Menu.ActiveHeader"), "Randomizer");
         CVarSetString(CVAR_SETTING("Menu.RandomizerSidebarSection"), "General");
     }
+    WrappedDisabled("Every game option comes straight from the Randomizer tab: set them there. Below are only the "
+                    "Archipelago options the Randomizer tab has no setting for, and the YAML tools.");
 }
 
 // The Randomizer settings the apworld cannot represent and that were changed: a seed made by Archipelago ignores them.
