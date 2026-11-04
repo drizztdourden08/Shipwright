@@ -1,0 +1,20 @@
+{
+  "description": "Rows the seed builder sets with code: age, Zelda skip, trials, triforce hunt, Ganon's boss key and soul, tricks",
+  "settings": {
+    "RSK_STARTING_AGE": "RO_AGE_ADULT",
+    "RSK_STARTING_ZELDAS_LETTER": 0,
+    "RSK_GANONS_TRIALS": "RO_GANONS_TRIALS_SET_NUMBER",
+    "RSK_TRIAL_COUNT": 3,
+    "RSK_WINCON": "RO_WINCON_TRIFORCE_PIECES",
+    "RSK_TRIFORCE_HUNT_PIECES_TOTAL": 20,
+    "RSK_WINCON_TRIFORCE_COUNT": 15,
+    "RSK_GANONS_BOSS_KEY": "RO_GANON_BOSS_KEY_STONES",
+    "RSK_GBK_STONE_COUNT": 2,
+    "RSK_GBK_OPTIONS": 1,
+    "RSK_SHUFFLE_BOSS_SOULS": "RO_BOSS_SOULS_ON",
+    "RSK_GANONS_SOUL": "RO_GANONS_SOUL_ANYWHERE"
+  },
+  "atDefault": {},
+  "tricks": ["Colossus GS", "Blue Fire Mud Walls"],
+  "roundTrip": true
+}

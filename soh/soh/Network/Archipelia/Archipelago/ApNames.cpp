@@ -200,6 +200,29 @@ const std::vector<RandomizerSettingKey> kForcedOff = {
 };
 // clang-format on
 
+// Settings of 9.3.1 that exist in the Randomizer tab but that the apworld cannot take (and that are not in kForcedOff,
+// because they only change the game for the player and the builder leaves them at their default). Shop, scrub and
+// merchant price rules are one entry each: the whole rule is ignored.
+const std::vector<RandomizerSettingKey> kNotRepresentable = {
+    RSK_ITEM_POOL,           RSK_BASE_ICE_TRAPS,      RSK_ADDITIONAL_ICE_TRAPS, RSK_ICE_TRAP_PERCENT,
+    RSK_SHOPSANITY_PRICES,   RSK_SCRUBS_PRICES,       RSK_MERCHANT_PRICES,      RSK_HINT_DISTRIBUTION,
+    RSK_LOACH_HINT,          RSK_WARP_SONG_HINTS,     RSK_SKIP_CHILD_STEALTH,   RSK_SKIP_PLANTING_BEANS,
+    RSK_SWORDLESS_EPONA_ITEMS, RSK_BUNNY_HOOD,        RSK_MASKS_AS_ADULT,       RSK_LINKS_POCKET_REWARD,
+    RSK_DAMAGE_MULTIPLIER,   RSK_ALL_CHECKS_REACHABLE, RSK_KEYRINGS_CHEST_GAME, RSK_STARTING_SKULLTULA_TOKEN,
+    // Starting inventory the apworld takes as start_inventory (a common option the Options page does not edit)
+    RSK_STARTING_MEGATON_HAMMER, RSK_STARTING_BOOMERANG,  RSK_STARTING_LENS_OF_TRUTH, RSK_STARTING_DINS_FIRE,
+    RSK_STARTING_FARORES_WIND,   RSK_STARTING_NAYRUS_LOVE, RSK_STARTING_FIRE_ARROWS,  RSK_STARTING_ICE_ARROWS,
+    RSK_STARTING_LIGHT_ARROWS,   RSK_STARTING_IRON_BOOTS,  RSK_STARTING_HOVER_BOOTS,  RSK_STARTING_HYLIAN_SHIELD,
+    RSK_STARTING_MIRROR_SHIELD,  RSK_STARTING_GORON_TUNIC, RSK_STARTING_ZORA_TUNIC,   RSK_STARTING_STONE_OF_AGONY,
+    RSK_STARTING_HOOKSHOT,       RSK_STARTING_BOW,         RSK_STARTING_SLINGSHOT,    RSK_STARTING_BOMB_BAG,
+    RSK_STARTING_STRENGTH,       RSK_STARTING_SCALE,       RSK_STARTING_WALLET,       RSK_STARTING_MAGIC_METER,
+    RSK_STARTING_BOMBCHU_BAG,    RSK_STARTING_BOTTLE_1,    RSK_STARTING_BOTTLE_2,     RSK_STARTING_BOTTLE_3,
+    RSK_STARTING_BOTTLE_4,       RSK_STARTING_WEIRD_EGG,   RSK_STARTING_CLAIM_CHECK,  RSK_STARTING_GERUDO_CARD,
+    RSK_STARTING_BIGGORON_SWORD, RSK_STARTING_KEATON_MASK, RSK_STARTING_SKULL_MASK,   RSK_STARTING_SPOOKY_MASK,
+    RSK_STARTING_BUNNY_HOOD,     RSK_STARTING_GORON_MASK,  RSK_STARTING_ZORA_MASK,    RSK_STARTING_GERUDO_MASK,
+    RSK_STARTING_MASK_OF_TRUTH,
+};
+
 const std::vector<std::string> kUnmapped = {
     "kakariko_gate",       // 9.3.1 has no closed Kakariko gate setting (it opens with Zelda's letter only)
     "complete_mask_quest", // 9.3.1 removed the mask quest setting
@@ -271,6 +294,47 @@ const std::vector<std::string>& UnmappedSlotKeys() {
 
 const std::vector<RandomizerSettingKey>& ForcedOffOptions() {
     return kForcedOff;
+}
+
+const std::vector<RandomizerSettingKey>& NotRepresentableOptions() {
+    return kNotRepresentable;
+}
+
+std::optional<int> ToSohIndex(const ApOptionRule& rule, int apValue) {
+    switch (rule.kind) {
+        case ApValueKind::Direct:
+            return apValue;
+        case ApValueKind::Offset:
+            return apValue + rule.offset;
+        case ApValueKind::Table:
+            if (apValue < 0 || static_cast<size_t>(apValue) >= rule.tableSize) {
+                return std::nullopt;
+            }
+            return rule.table[apValue];
+    }
+    return std::nullopt;
+}
+
+std::optional<int> ToApValue(const ApOptionRule& rule, int sohIndex) {
+    switch (rule.kind) {
+        case ApValueKind::Direct:
+            return sohIndex;
+        case ApValueKind::Offset:
+            return sohIndex - rule.offset;
+        case ApValueKind::Table:
+            for (size_t i = 0; i < rule.tableSize; i++) {
+                if (rule.table[i] == sohIndex) {
+                    return static_cast<int>(i); // the first match: a repeated entry (boss souls) is split by the caller
+                }
+            }
+            return std::nullopt;
+    }
+    return std::nullopt;
+}
+
+std::string SchemaKey(const ApOptionRule& rule) {
+    const std::string slotKey = rule.slotKey;
+    return slotKey == "no_logic" ? "true_no_logic" : slotKey;
 }
 
 bool IsKnownShuffleOption(RandomizerSettingKey key) {

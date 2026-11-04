@@ -75,7 +75,7 @@ Two autotest-only checks of paths a player takes (config `fileSelect`, `importYa
 - **`--import-yaml <file>`** (board I-13 AC3): the file (for example the Archipelago 0.6.7 template of the world, which starts with
   a BOM and uses weighted options and `random` values) is copied into the run folder as `import-player.yaml`; SoH runs
   `ParsePlayerYaml` on it against the shipped schema and applies it to the Options state before joining. No default preset is
-  applied then (it would reset the imported values) unless `--preset` is given. The run fails unless `importYaml.ok` is true with
+  applied then (it would overwrite the imported values) unless `--preset` is given. The run fails unless `importYaml.ok` is true with
   no `errors`; the summary lists `applied` and every `skipped` line.
 
 Both can be combined. The checks live in `proofs.mjs`.
@@ -113,7 +113,7 @@ Admin messages used (all `{type, seq, ...}` on `/archipelia/admin`): `admin.hell
 | `--file-select direct\|human` | `direct`: the calls File Select ends in; `human`: controller presses only (see Proofs) |
 | `--import-yaml <file>` | off: a player YAML imported into the Options state before the join (see Proofs) |
 | `--slot` | `SoH1` (in server mode it must be a slot of the seed) |
-| `--preset` | `Ship Beginner` (goes to the autotest config `options.preset`); none when `--import-yaml` is given |
+| `--preset` | `Rando Seed Settings - Beginner` (a SoH preset, Randomizer section; goes to the autotest config `options.preset`); none when `--import-yaml` is given |
 | `--save-slot`, `--display-name` | `1`, `AutoTest` |
 | `--archipelia` | `X:/archipelia` |
 | `--engine-dir` | `<archipelia>/tooling/engine-bundle/dist/ap-0.6.7_py-3.12.14_win32-x64` |

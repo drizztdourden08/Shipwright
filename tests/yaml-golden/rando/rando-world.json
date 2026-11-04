@@ -1,0 +1,17 @@
+{
+  "description": "One-to-one rules (ApNames::OptionRules): direct, table and offset rows",
+  "settings": {
+    "RSK_FOREST": 1,
+    "RSK_SHUFFLE_COWS": 1,
+    "RSK_RAINBOW_BRIDGE": "RO_BRIDGE_STONES",
+    "RSK_RAINBOW_BRIDGE_STONE_COUNT": 4,
+    "RSK_STARTING_HEARTS": 9,
+    "RSK_KEYSANITY": 5,
+    "RSK_SHUFFLE_TOKENS": 3,
+    "RSK_STARTING_OCARINA": 1,
+    "RSK_NO_LOGIC": 1
+  },
+  "atDefault": {},
+  "tricks": [],
+  "roundTrip": true
+}

@@ -44,11 +44,11 @@ void AddArchipeliaMenu(SohGui::SohMenu& menu) {
         })
         .HideInSearch(true);
 
-    // Options: the whole page is drawn from the option schema by DrawOptionsPanel.
+    // Options: the Archipelago-only rows and the YAML tools (the game options live in the Randomizer tab).
     WidgetPath optionsPath = { "Archipelia", "Options", SECTION_COLUMN_1 };
     menu.AddSidebarEntry("Archipelia", optionsPath.sidebarName, 1);
     menu.AddWidget(optionsPath, "Options", WIDGET_CUSTOM)
-        .CustomFunction([](WidgetInfo& info) { DrawOptionsPanel(); })
+        .CustomFunction([](WidgetInfo& info) { DrawArchipelagoOptions(); })
         .HideInSearch(true);
 }
 

@@ -10,6 +10,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -37,6 +38,22 @@ struct ApOptionRule {
 // Every slot_data key that maps to exactly one 9.3.1 option. Keys that need code (trials, boss key, bridge totals,
 // triforce hunt, Zelda skip, boss souls, starting age) are handled by ApSeedBuilder directly.
 const std::vector<ApOptionRule>& OptionRules();
+
+// Both directions of one rule. ToSohIndex is what the seed builder applies to a slot_data value; ToApValue is its
+// inverse, used to write the Randomizer tab's settings into the player YAML (Options/RandoSettingsMap). ToSohIndex
+// is empty for a value past the table; ToApValue is empty when no apworld value turns into that 9.3.1 index (a
+// choice the apworld does not have). Direct and Offset rules answer for every number: the caller range checks.
+std::optional<int> ToSohIndex(const ApOptionRule& rule, int apValue);
+std::optional<int> ToApValue(const ApOptionRule& rule, int sohIndex);
+
+// The options.json row of a rule. It is the slot_data key, except where the apworld names the row differently
+// (the slot_data "no_logic" is the row "true_no_logic").
+std::string SchemaKey(const ApOptionRule& rule);
+
+// 9.3.1 settings with no apworld counterpart that are not forced off by the builder but still have no effect on an
+// Archipelago seed (starting items, price ranges, item pool, hint distribution, ...). Listed so the Randomizer
+// tab's coverage report can tell the player.
+const std::vector<RandomizerSettingKey>& NotRepresentableOptions();
 
 // slot_data keys that have no 9.3.1 equivalent. The builder logs them and ignores them.
 const std::vector<std::string>& UnmappedSlotKeys();
