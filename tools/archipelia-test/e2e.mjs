@@ -3,11 +3,11 @@
 // get an item sent from the host and see it appear in the game. See README.md and docs/archipelia/AUTOTEST.md.
 //
 //   node tools/archipelia-test/e2e.mjs --mode lobby|server --build X:/archipelia-soh/x64/Release --work <scratch dir>
-//        [--item "Progressive Hookshot"] [--timeout 600] [--captures <dir>]
+//        [--item "Progressive Hookshot"] [--timeout 600] [--captures <dir>] [--lobby-auto]
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { captureCommand, launchHidden, readJson, ResultWatcher, sendCommand, writeConfig } from './game.mjs';
+import { captureCommand, launchHidden, readJson, ResultWatcher, sendCommand, sendCommandAndWait, writeConfig } from './game.mjs';
 import { consentUnlistedWorlds, createLobby, getLobby, lobbyFailureOf, roomPasswordOf, sendRoomCommand, startLobbyServer, startSession, stopLobbyServer } from './lobby-host.mjs';
 import { log, onCleanup, portIsFree, runCleanups, setLogFile, sleep } from './proc.mjs';
 import { prepareRunFolder } from './run-folder.mjs';
@@ -41,7 +41,8 @@ const { values: opt } = parseArgs({
     'soh-o2r': { type: 'string' },
     'second-game': { type: 'boolean' }, // lobby mode: a second player with another game; default on in lobby mode
     extras: { type: 'boolean' },        // check out, DeathLink in and out, goal after the item; default on
-    captures: { type: 'string' },       // folder for PNG captures of the Archipelia pages (options, lobby, server, console, hints)
+    captures: { type: 'string' },       // folder for PNG captures of the Archipelia pages (setup-*, options, lobby, server, console, hints)
+    'lobby-auto': { type: 'boolean' },  // lobby mode: SoH joins the first joinable lobby of the server's list (Auto), not by the code
     help: { type: 'boolean', short: 'h', default: false },
   },
   allowNegative: true, // --no-second-game, --no-extras
@@ -50,7 +51,7 @@ const { values: opt } = parseArgs({
 const USAGE = 'usage: node e2e.mjs --mode lobby|server --build <folder with soh.exe> --work <scratch dir> [--item "Progressive Hookshot"] [--timeout 600]\n'
   + 'more: --slot SoH1 --preset "Rando Seed Settings - Beginner" --save-slot 1 --archipelia X:/archipelia --engine-dir <bundle> --seed-zip <zip> --ap-dir <AP copy with oot_soh.apworld>\n'
   + '      --room-port 38281 --rom-o2r <oot.o2r> --soh-o2r <soh.o2r> [--no-second-game] [--no-extras] [--captures <dir>]\n'
-  + '      [--file-select direct|human] [--import-yaml <player YAML, e.g. the Archipelago template>]';
+  + '      [--file-select direct|human] [--import-yaml <player YAML, e.g. the Archipelago template>] [--lobby-auto]';
 
 if (opt.help || !['lobby', 'server'].includes(opt.mode ?? '') || !opt.build || !opt.work) {
   console.error(USAGE);
@@ -59,6 +60,11 @@ if (opt.help || !['lobby', 'server'].includes(opt.mode ?? '') || !opt.build || !
 
 if (opt.mode === 'server' && opt['second-game']) {
   console.error('--second-game needs lobby mode: server mode plays a pre-generated seed');
+  process.exit(2);
+}
+
+if (opt['lobby-auto'] && opt.mode !== 'lobby') {
+  console.error('--lobby-auto needs lobby mode');
   process.exit(2);
 }
 
@@ -89,6 +95,10 @@ const commandPath = join(work, 'command.json');
 const configPath = join(work, 'autotest-config.json');
 const captureDir = opt.captures ? resolve(opt.captures) : null;
 const CAPTURE_WINDOW = { width: 1280, height: 800 }; // the size SoH runs at when captures are asked for
+const lobbyAuto = mode === 'lobby' && opt['lobby-auto'] === true;
+// The Local list of the Lobby page browses the default port; the lobby is shown on the network when the list is used.
+const listLobby = mode === 'lobby' && (lobbyAuto || captureDir !== null);
+const LOCAL_LOBBY_PORT = 38290;
 
 const startedAt = Date.now();
 const hardDeadline = startedAt + timeoutSeconds * 1000;
@@ -140,11 +150,11 @@ setTimeout(() => { if (!fatal) { fatal = true; void finish({ pass: false, reason
 
 // Asks SoH for a capture of `page` into <captures>/<name>.png. A capture that fails or times out is listed in the summary
 // and does not fail the run; SoH failing or exiting meanwhile does.
-const takeCapture = async (name, page) => {
+const takeCapture = async (name, page, lobbyConnect) => {
   if (!captureDir) return;
   const file = fwd(join(captureDir, `${name}.png`));
   try {
-    const entry = await captureCommand({ watcher, commandPath, resultPath, page, path: file });
+    const entry = await captureCommand({ watcher, commandPath, resultPath, page, path: file, lobbyConnect });
     captures.push({ name, page, file, ok: entry?.ok === true, width: entry?.width, height: entry?.height, panel: entry?.panel, error: entry?.error ?? (entry ? null : 'no entry') });
     log(`capture ${name}: ${entry?.ok ? file : `failed (${entry?.error})`}`);
   } catch (error) {
@@ -190,7 +200,10 @@ const main = async () => {
     watchItems: [item],
     deathLink: extras, // the DeathLink tag, for the check of deaths in and out
   };
-  if (captureDir) config.window = CAPTURE_WINDOW;
+  if (captureDir) {
+    config.window = CAPTURE_WINDOW;
+    config.holdJoin = true; // SoH stops before the join: setup-*.png show the Connect column as a player finds it
+  }
   if (opt['import-yaml']) {
     // the run folder is wiped by prepareRunFolder, so the copy lives there; SoH reads it at the join
     copyFileSync(resolve(opt['import-yaml']), join(run, 'import-player.yaml'));
@@ -200,19 +213,23 @@ const main = async () => {
   if (!(await portIsFree(roomPort))) throw new Error(`port ${roomPort} is in use (another room or lobby server is running?)`);
 
   if (mode === 'lobby') {
+    if (listLobby && !(await portIsFree(LOCAL_LOBBY_PORT))) throw new Error(`port ${LOCAL_LOBBY_PORT} is in use: the Lobby page lists the Local server on it`);
     lobbyHost = await phase('start archipelia server', () => startLobbyServer({
       main: join(archipelia, 'apps/desktop/dist/server/main.mjs'),
       dataDir: join(work, 'archipelia-data'),
       engineDir,
       logDir,
+      port: listLobby ? LOCAL_LOBBY_PORT : undefined,
     }));
     lobbyInfo = await phase('create lobby', () => createLobby(lobbyHost.admin, {
       engine: { id: engineJson.id, ap: engineJson.apVersion, python: engineJson.pythonVersion },
       roomPort,
       allowedGames: secondGame ? ['Ship of Harkinian', SECOND_GAME] : ['Ship of Harkinian'],
+      listed: listLobby,
     }));
     config.lobby.address = `127.0.0.1:${lobbyHost.port}`;
-    config.lobby.code = lobbyInfo.code;
+    if (lobbyAuto) config.lobby.auto = true; // SoH browses the server and joins the first joinable lobby
+    else config.lobby.code = lobbyInfo.code;
     onCleanup('lobby server', () => stopLobbyServer(lobbyHost, lobbyInfo.id));
     if (secondGame) {
       // a second player with another game (Archipelia's fake lobby client); it stays connected until the run ends
@@ -243,9 +260,20 @@ const main = async () => {
   watcher = new ResultWatcher({ resultPath, game, hardDeadline });
 
   if (captureDir) {
-    // the Options page early: as soon as SoH has applied the options and started to join
+    // SoH has applied the options and holds the join: the Connect column as a player finds it, then the join itself
+    await phase('capture setup', async () => {
+      await watcher.waitFor('the join to be held', (r) => r.stage !== 'booting');
+      if (mode === 'lobby') {
+        await takeCapture('setup-auto', 'lobby', 'auto');     // Lobby on Local + Auto, with the test lobby in the list
+        await takeCapture('setup-manual', 'lobby', 'manual'); // Manual: the address and code fields
+      } else {
+        await takeCapture('setup-server', 'server');          // the Server fields, empty
+      }
+      await sendCommandAndWait(commandPath, { cmd: 'join' });
+    });
+    // the Options page early: as soon as SoH has started to join
     await phase('capture options', async () => {
-      await watcher.waitFor('the join to start', (r) => r.stage !== 'booting');
+      await watcher.waitFor('the join to start', (r) => r.stage !== 'booting' && r.stage !== 'holding');
       await takeCapture('options', 'options');
     });
   }

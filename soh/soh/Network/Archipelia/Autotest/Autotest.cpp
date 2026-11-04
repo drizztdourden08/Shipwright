@@ -8,7 +8,9 @@
 //          are never saved by this code; other code that saves CVars writes them to the harness-owned run folder.
 //   join   first frame: importYaml (AutotestImportYaml.cpp), SoH Randomizer preset + values, slot name, then
 //          LobbyMode::Start (lobby; with "lobby.auto" a lobby.browse comes first and the first joinable lobby is joined
-//          by its join token) or ArchipeliaService Server mode + Connect (server).
+//          by its join token) or ArchipeliaService Server mode + Connect (server). With "holdJoin" everything up to the
+//          start is done, the stage is "holding" and the start waits for the {"cmd": "join"} command (the harness
+//          captures the Connect page as the player sees it before joining).
 //   file   AutotestFileSelect.cpp, as soon as File Select's main menu is idle and the AP snapshot is ready; with
 //          "fileSelect": "human" AutotestFileSelectHuman.cpp instead (Prepare seed, then controller presses only).
 //   report every frame the stage is recomputed; the result file is written on every stage change and once per second
@@ -66,6 +68,7 @@ bool sFinal = false;       // stage is failed or done
 bool sDirty = true;        // write the result this frame
 bool sFirstFrame = true;
 bool sJoinStarted = false;
+bool sJoinHeld = false;    // "holdJoin": prepared, waiting for the "join" command
 bool sClosing = false;
 int sBadCommands = 0;
 Clock::time_point sStart;
@@ -159,6 +162,7 @@ void ShrinkWindow() {
 std::string sYaml;                           // the player YAML of the lobby join
 std::unique_ptr<Lobby::LobbyProbe> sBrowse;  // the browse of "lobby.auto", until it answers
 void StartLobbyJoin(LobbyMode::JoinRequest request);
+void StartJoin();
 
 // The config's "options.values": rows the Randomizer tab feeds are set through the tab (WriteToRandomizer, as Import
 // YAML does), the Archipelago-only rows on the options page's own values. False (stage failed) on a refused value.
@@ -187,35 +191,69 @@ bool ApplyOptionValues(OptionsState& options) {
     return true;
 }
 
-void Join() {
-    sJoinStarted = true;
+// Everything before the connection: the options, the slot name, the mode. False (stage failed) when one is refused.
+bool PrepareJoin() {
     OptionsState& options = OptionsState::Instance();
     options.EnsureLoaded();
     if (!options.Ready()) {
         Fail("the option schema did not load: " + options.LoadError());
-        return;
+        return false;
     }
     std::string message;
     if (!RunImportYaml(sConfig, &message)) { // first: the preset and values below win over the file
         Fail(message);
-        return;
+        return false;
     }
     if (!sConfig.preset.empty()) {
         // A SoH preset (the Presets menu), its Randomizer section only: the game options live in the Randomizer tab.
         if (GetPresetFileContents(sConfig.preset).empty()) {
             Fail("options.preset: no SoH preset named \"" + sConfig.preset + "\"");
-            return;
+            return false;
         }
         applyPreset(sConfig.preset, { PRESET_SECTION_RANDOMIZER });
     }
     if (!ApplyOptionValues(options)) {
-        return;
+        return false;
     }
-    options.SetSlotName(sConfig.slot);
+    const bool server = sConfig.mode == "server";
+    if (!(server && sConfig.holdJoin)) { // a held server run keeps the Server fields as a player finds them
+        options.SetSlotName(sConfig.slot);
+    }
 
     ArchipeliaService& service = ArchipeliaService::GetInstance();
-    if (sConfig.mode == "server") {
+    if (server) {
         service.SetMode(ConnectionMode::Server);
+        return true;
+    }
+    service.SetMode(ConnectionMode::Lobby);
+    const PlayerYamlResult& yaml = options.Preview();
+    if (!yaml.ok) {
+        Fail("the player YAML is not valid: " + yaml.ErrorText());
+        return false;
+    }
+    sYaml = yaml.text;
+    return true;
+}
+
+void Join() {
+    if (!PrepareJoin()) {
+        return;
+    }
+    if (sConfig.holdJoin) {
+        sJoinHeld = true;
+        SPDLOG_INFO("[Archipelia] autotest: holding the join until the \"join\" command");
+        return;
+    }
+    StartJoin();
+}
+
+// The connection itself: Server mode Connect, or the lobby join (Auto: browse first).
+void StartJoin() {
+    sJoinHeld = false;
+    sJoinStarted = true;
+    ArchipeliaService& service = ArchipeliaService::GetInstance();
+    if (sConfig.mode == "server") {
+        OptionsState::Instance().SetSlotName(sConfig.slot);
         service.SetAddress(sConfig.serverAddress);
         service.SetSlotName(sConfig.slot);
         service.SetPassword(sConfig.serverPassword);
@@ -223,13 +261,6 @@ void Join() {
         SPDLOG_INFO("[Archipelia] autotest: connecting to {} as {}", sConfig.serverAddress, sConfig.slot);
         return;
     }
-    service.SetMode(ConnectionMode::Lobby);
-    const PlayerYamlResult& yaml = options.Preview();
-    if (!yaml.ok) {
-        Fail("the player YAML is not valid: " + yaml.ErrorText());
-        return;
-    }
-    sYaml = yaml.text;
     if (sConfig.lobbyAuto) {
         // Auto: ask the server which lobbies it shows (the Lobby page's list), then join the first joinable one.
         const std::string cert = Ship::Context::LocateFileAcrossAppDirs("networking/cacert.pem");
@@ -312,7 +343,7 @@ std::string CurrentStage() {
         return "seed-ready";
     }
     if (!sJoinStarted) {
-        return "booting";
+        return sJoinHeld ? "holding" : "booting";
     }
     const ApClient& client = ApClient::GetInstance();
     if (client.IsSlotConnected()) {
@@ -398,6 +429,12 @@ void PollCommand() {
         const std::string line = command.value("text", std::string());
         if (!ApClient::GetInstance().Say(line)) {
             SPDLOG_WARN("[Archipelia] autotest: say failed (slot not connected)");
+        }
+    } else if (name == "join") {
+        if (sJoinHeld) {
+            StartJoin();
+        } else {
+            SPDLOG_WARN("[Archipelia] autotest: \"join\" ignored (no join is held)");
         }
     } else if (name == "capture") {
         HandleCapture(command);

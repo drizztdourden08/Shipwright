@@ -23,7 +23,7 @@ static std::unordered_map<std::string, std::string> sRowErrors;
 static void ShowRowError(const std::string& key) {
     auto it = sRowErrors.find(key);
     if (it != sRowErrors.end() && !it->second.empty()) {
-        ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "%s", it->second.c_str());
+        WrappedColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "%s", it->second.c_str());
     }
 }
 
@@ -49,26 +49,18 @@ std::string OptionTitle(const OptionDef& def) {
     return def.displayName.empty() ? def.key : def.displayName;
 }
 
-void DrawHelpLine(const OptionDef& def) {
-    const std::string help = FirstLine(def.description);
-    if (help.empty()) {
-        return;
-    }
-    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-    EllipsisText(help, def.description == help ? std::string() : def.description);
-    ImGui::PopStyleColor();
-}
-
-void DrawRowTitle(const OptionDef& def, const std::string& suffix) {
+// The label of a row. The full docstring (plus 'extra', e.g. what the selected choice does) is the tooltip. The row has
+// no always-visible help line: that kept cutting the text, and for a choice it showed the first choice's line.
+void DrawRowTitle(const OptionDef& def, const std::string& suffix, const std::string& extra) {
+    ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(OptionTitle(def).c_str());
     if (!def.description.empty() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-        WrappedTooltip(def.description);
+        WrappedTooltip(extra.empty() ? def.description : def.description + "\n\n" + extra);
     }
     if (!suffix.empty()) {
         ImGui::SameLine();
         ImGui::TextDisabled("%s", suffix.c_str());
     }
-    DrawHelpLine(def);
 }
 
 // "closed_as_child" -> "Closed as child": the label of a choice value, which the schema gives no display name.
@@ -82,6 +74,38 @@ static std::string ChoiceLabel(const std::string& value) {
         label[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(label[0])));
     }
     return label;
+}
+
+static std::string Lowered(std::string text) {
+    std::transform(text.begin(), text.end(), text.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return text;
+}
+
+// The docstring of a choice row has one line per choice, "Closed - The gate ...": the line of the selected value
+// ("Selected: Open - The gate ..."), empty when the docstring has none for it.
+static std::string SelectedNote(const OptionDef& def, const std::string& value) {
+    const std::string prefix = Lowered(ChoiceLabel(value));
+    size_t start = 0;
+    while (start < def.description.size()) {
+        size_t end = def.description.find('\n', start);
+        if (end == std::string::npos) {
+            end = def.description.size();
+        }
+        const std::string line = def.description.substr(start, end - start);
+        if (line.size() > prefix.size() + 3 && Lowered(line.substr(0, prefix.size())) == prefix &&
+            line.compare(prefix.size(), 3, " - ") == 0) {
+            return "Selected: " + line;
+        }
+        start = end + 1;
+    }
+    return std::string();
+}
+
+// True when a widget `width` pixels wide fits on the line after `label` (so the two can share the row).
+static bool FitsAfter(const std::string& label, float width) {
+    return ImGui::CalcTextSize(label.c_str()).x + ImGui::GetStyle().ItemSpacing.x + width <=
+           ImGui::GetContentRegionAvail().x;
 }
 
 static std::string Label(const OptionDef& def) {
@@ -122,7 +146,6 @@ static bool DrawToggle(const OptionDef& def, OptionsState& state) {
     if (Checkbox(Label(def).c_str(), &checked, CheckboxOptions().Tooltip(def.description).Color(THEME_COLOR))) {
         changed = ApplyEdit(state, def, Json(checked));
     }
-    DrawHelpLine(def);
     return changed;
 }
 
@@ -146,10 +169,23 @@ static bool DrawChoice(const OptionDef& def, OptionsState& state) {
             }
         }
     }
-    DrawRowTitle(def);
+    // Label and box on one line when the box fits next to it.
+    float width = 0.0f;
+    for (const std::string& name : names) {
+        width = std::max(width, ImGui::CalcTextSize(name.c_str()).x);
+    }
+    width += ImGui::GetFrameHeight() + ImGui::GetStyle().FramePadding.x * 2.0f;
+    const bool sameLine = FitsAfter(OptionTitle(def), width);
+    const std::string note = SelectedNote(def, def.choices[index].value);
+    DrawRowTitle(def, std::string(), note);
+    if (sameLine) {
+        ImGui::SameLine();
+    }
     if (Combobox<int32_t>("##" + def.key, &index, names,
-                          ComboboxOptions().Tooltip(def.description).Color(THEME_COLOR).LabelPosition(
-                              LabelPositions::None))) {
+                          ComboboxOptions()
+                              .Tooltip(note.empty() ? def.description : def.description + "\n\n" + note)
+                              .Color(THEME_COLOR)
+                              .LabelPosition(LabelPositions::None))) {
         return ApplyEdit(state, def, Json(def.choices[index].value));
     }
     return false;
@@ -175,6 +211,9 @@ static bool DrawRange(const OptionDef& def, OptionsState& state) {
     IntSliderOptions options = IntSliderOptions().Min(low).Max(high).Step(1).Tooltip(def.description).Color(THEME_COLOR);
     options.labelPosition = LabelPositions::None;
     DrawRowTitle(def);
+    if (FitsAfter(OptionTitle(def), ImGui::GetFontSize() * 8.0f)) {
+        ImGui::SameLine();
+    }
     if (SliderInt(("##" + def.key).c_str(), &value, options)) {
         return ApplyEdit(state, def, Json(static_cast<int64_t>(value)));
     }
@@ -184,9 +223,13 @@ static bool DrawRange(const OptionDef& def, OptionsState& state) {
 static bool DrawTextOption(const OptionDef& def, OptionsState& state) {
     const Json* stored = state.Values().Get(def.key);
     std::string text = stored != nullptr && stored->is_string() ? stored->get<std::string>() : "";
+    const bool sameLine = FitsAfter(OptionTitle(def), ImGui::GetFontSize() * 12.0f);
     DrawRowTitle(def);
+    if (sameLine) {
+        ImGui::SameLine();
+    }
     InputOptions options = InputOptions().Tooltip(def.description).Color(THEME_COLOR);
-    options.Size(ImVec2(ImGui::GetFontSize() * 20.0f, 0));
+    options.Size(ImVec2(std::min(ImGui::GetFontSize() * 20.0f, ImGui::GetContentRegionAvail().x), 0));
     options.labelPosition = LabelPositions::None;
     if (InputString(("##" + def.key).c_str(), &text, options)) {
         return ApplyEdit(state, def, Json(text));

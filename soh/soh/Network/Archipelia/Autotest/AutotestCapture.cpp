@@ -1,6 +1,7 @@
 // Archipelia autotest: the "capture" command (docs/archipelia/AUTOTEST.md, "Captures").
 //
-// {"cmd": "capture", "page": "options|lobby|server|console|hints", "path": "C:/.../options.png"}
+// {"cmd": "capture", "page": "options|lobby|server|console|hints", "path": "C:/.../options.png",
+//  "lobbyConnect": "auto|manual"}   (optional, menu pages: the Connect column's draft, on Local; restored afterwards)
 //
 // Flow, one request at a time, driven by TickCapture on the game thread:
 //   show    options / lobby / server: the F1 menu on the Archipelia page (the CVars SohGui::ShowRandomizerSettingsMenu
@@ -9,7 +10,8 @@
 //           columns draw the lobby parts in lobby mode and the server parts in server mode (switching the mode would
 //           disconnect, so the page shows the run's mode; the result says which in "panel"). console / hints: the
 //           Archipelia Console or Hints window, menu closed.
-//   settle  at least kSettleFrames game frames and kSettleTime, so ImGui has laid out and sized the windows.
+//   settle  at least kSettleFrames game frames and kSettleTime, so ImGui has laid out and sized the windows. With
+//           "lobbyConnect": "auto" also until the lobby list has an answer (at most kBrowseWait).
 //   grab    the capture GuiWindow queues the frame grab in the next ImGui frame (AutotestCaptureGpu.cpp).
 //   write   the grab is written as an RGB PNG (zlib, which SoH links already), then everything this command opened is
 //           closed again and the menu returns to the header and section it had.
@@ -30,6 +32,8 @@
 #include "soh/Network/Archipelia/ArchipeliaService.h"
 #include "soh/Network/Archipelia/Gui/ApConsoleWindow.h"
 #include "soh/Network/Archipelia/Gui/ApHintWindow.h"
+#include "soh/Network/Archipelia/Lobby/LobbyBrowser.h"
+#include "soh/Network/Archipelia/Lobby/LobbyCVars.h"
 #include "soh/SohGui/SohGui.hpp"
 #include "soh/cvar_prefixes.h"
 
@@ -42,12 +46,15 @@ using Clock = std::chrono::steady_clock;
 constexpr int kSettleFrames = 10;
 constexpr std::chrono::milliseconds kSettleTime{ 1500 };
 constexpr std::chrono::seconds kGrabTimeout{ 10 };
+constexpr std::chrono::seconds kBrowseWait{ 10 };
+constexpr int kUnset = -1; // a Connect draft CVar that had no value
 constexpr const char* kHeaderCVar = CVAR_SETTING("Menu.ActiveHeader");
 constexpr const char* kSidebarCVar = CVAR_SETTING("Menu.ArchipeliaSidebarSection"); // ArchipeliaMenu.cpp
 
 struct Request {
     std::string page;
     std::filesystem::path path;
+    std::string lobbyConnect; // "", "auto" or "manual": put the Connect column's draft on Local + this before the page shows
 };
 
 enum class Phase { Idle, Settling, Grabbing };
@@ -67,6 +74,9 @@ struct Saved {
     bool menu = false;
     bool console = false;
     bool hints = false;
+    bool draft = false; // the Connect draft was changed (lobbyConnect)
+    int connectMode = kUnset;
+    int location = kUnset;
 } sSaved;
 
 bool IsPage(const std::string& page) {
@@ -99,6 +109,15 @@ void ShowPage(const std::string& page) {
     sSaved.hints = hints != nullptr && hints->IsVisible();
 
     const bool menuPage = page == "options" || page == "lobby" || page == "server";
+    sSaved.draft = false;
+    if (menuPage && !sCurrent.lobbyConnect.empty()) {
+        // the Auto list or the Manual fields as a player sees them on Local; the CVars go back afterwards
+        sSaved.draft = true;
+        sSaved.connectMode = CVarGetInteger(CVAR_LOBBY_CONNECT_MODE, kUnset);
+        sSaved.location = CVarGetInteger(CVAR_LOBBY_LOCATION, kUnset);
+        CVarSetInteger(CVAR_LOBBY_LOCATION, 0); // Local
+        CVarSetInteger(CVAR_LOBBY_CONNECT_MODE, sCurrent.lobbyConnect == "manual" ? 1 : 0);
+    }
     if (menuPage) {
         CVarSetString(kHeaderCVar, "Archipelia");
         CVarSetString(kSidebarCVar, "Archipelia"); // the one page of the header
@@ -123,7 +142,20 @@ void RestoreString(const char* name, const std::string& value) {
     }
 }
 
+void RestoreInteger(const char* name, int value) {
+    if (value == kUnset) {
+        CVarClear(name);
+    } else {
+        CVarSetInteger(name, value);
+    }
+}
+
 void RestorePage() {
+    if (sSaved.draft) {
+        RestoreInteger(CVAR_LOBBY_CONNECT_MODE, sSaved.connectMode);
+        RestoreInteger(CVAR_LOBBY_LOCATION, sSaved.location);
+        sSaved.draft = false;
+    }
     RestoreString(kHeaderCVar, sSaved.header);
     RestoreString(kSidebarCVar, sSaved.sidebar);
     auto menu = SohGui::GetSohMenu();
@@ -191,12 +223,26 @@ bool EncodePng(const FrameGrab& grab, std::string* png, std::string* error) {
     return true;
 }
 
+// True once the Auto list has something to show: a lobby listed, or a server that failed (nothing more will come).
+bool BrowseAnswered() {
+    for (const Lobby::ServerListing& listing : Lobby::LobbyBrowser::Instance().Listings()) {
+        if ((listing.state == Lobby::ServerListing::State::Ok && !listing.lobbies.empty()) ||
+            listing.state == Lobby::ServerListing::State::Failed) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // ---- Flow -------------------------------------------------------------------------------------------------------------
 
 void Record(bool ok, const FrameGrab& grab, const std::string& error) {
     Json entry = Json::object();
     entry["page"] = sCurrent.page;
     entry["path"] = PathText(sCurrent.path);
+    if (!sCurrent.lobbyConnect.empty()) {
+        entry["lobbyConnect"] = sCurrent.lobbyConnect;
+    }
     entry["ok"] = ok;
     entry["panel"] = sCurrent.page == "console" || sCurrent.page == "hints" ? Json(nullptr) : Json(PanelName());
     entry["width"] = grab.width;
@@ -256,12 +302,13 @@ std::shared_ptr<CaptureHook> sHook;
 bool HandleCapture(const Json& command) {
     const std::string page = command.value("page", std::string());
     const std::string path = command.value("path", std::string());
-    if (!IsPage(page) || path.empty()) {
-        SPDLOG_WARN("[Archipelia] autotest: capture needs page (options|lobby|server|console|hints) and path, got {}",
+    const std::string lobbyConnect = command.value("lobbyConnect", std::string());
+    if (!IsPage(page) || path.empty() || (!lobbyConnect.empty() && lobbyConnect != "auto" && lobbyConnect != "manual")) {
+        SPDLOG_WARN("[Archipelia] autotest: capture needs page (options|lobby|server|console|hints), path and an optional lobbyConnect (auto|manual), got {}",
                     command.dump());
         return false;
     }
-    sQueue.push_back(Request{ page, Utf8Path(path) });
+    sQueue.push_back(Request{ page, Utf8Path(path), lobbyConnect });
     return true;
 }
 
@@ -296,6 +343,9 @@ void TickCapture() {
         case Phase::Settling:
             if (++sFrames < kSettleFrames || now - sPhaseStart < kSettleTime) {
                 return;
+            }
+            if (sCurrent.lobbyConnect == "auto" && now - sPhaseStart < kBrowseWait && !BrowseAnswered()) {
+                return; // the list is filled by a browse that is still on its way
             }
             {
                 FrameGrab stale; // drop a grab left from an earlier request that timed out

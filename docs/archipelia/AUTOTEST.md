@@ -25,6 +25,7 @@ room) and receives an item in game, tested unattended. Two pieces make that poss
   "deathLink": true,                      // optional, default false: switch the DeathLink option (tag) on before connecting
   "window": { "width": 1280, "height": 800 }, // optional: window size (captures); default at most 640x480
   "fileSelect": "direct",                // optional: "direct" (default) | "human", see "File Select paths"
+  "holdJoin": false,                     // optional: do everything up to the join, then wait for {"cmd": "join"} (stage "holding")
   "importYaml": "C:/.../player.yaml"     // optional: a player YAML imported into the Options state before the join, see "Template YAML import"
 }
 ```
@@ -41,7 +42,7 @@ room) and receives an item in game, tested unattended. Two pieces make that poss
 
 ```json
 {
-  "stage": "booting|joining|lobby-pending|lobby-ready|room-connecting|connected|seed-ready|in-game|failed|done",
+  "stage": "booting|holding|joining|lobby-pending|lobby-ready|room-connecting|connected|seed-ready|in-game|failed|done",
   "lobbyPhase": "Info|Hello|Uploading|Pending|Ready|Started|Failed|Idle",
   "apStatus": "Disconnected|Connecting|Connected|Failed",
   "slot": "SoH1", "team": 0, "slotId": 1,
@@ -76,7 +77,9 @@ room) and receives an item in game, tested unattended. Two pieces make that poss
 
 ## Commands (harness writes, SoH polls once per second, deletes after acting)
 
-`{"cmd": "quit"}` saves nothing and exits cleanly; `{"cmd": "say", "text": "..."}` sends chat through the AP client.
+`{"cmd": "join"}` starts the join that `holdJoin` held back (the options are already applied, the mode is set; Server mode
+sets the address, name and password and connects now, lobby mode joins, or browses first with `lobby.auto`). Without a
+held join it is ignored. `{"cmd": "quit"}` saves nothing and exits cleanly; `{"cmd": "say", "text": "..."}` sends chat through the AP client.
 
 The action commands are queued and done on the first frame the game can take them (in game, slot connected). They exist
 only in autotest mode (`Autotest/AutotestActions.cpp`); the bridge code itself has no test hooks.
@@ -97,8 +100,8 @@ only in autotest mode (`Autotest/AutotestActions.cpp`); the bridge code itself h
 
 ### Captures
 
-`{"cmd": "capture", "page": "options|lobby|server|console|hints", "path": "C:/.../x.png"}` writes a PNG of the rendered
-frame with that Archipelia page open (`Autotest/AutotestCapture.cpp`, `Autotest/AutotestCaptureGpu.cpp`). Requests queue
+`{"cmd": "capture", "page": "options|lobby|server|console|hints", "path": "C:/.../x.png", "lobbyConnect": "auto|manual"}`
+writes a PNG of the rendered frame with that Archipelia page open (`Autotest/AutotestCapture.cpp`, `Autotest/AutotestCaptureGpu.cpp`). Requests queue
 and run one at a time:
 
 1. **Show**: `options`, `lobby` and `server` all open the F1 menu on the one Archipelia page (the CVars
@@ -108,7 +111,11 @@ and run one at a time:
    switching the mode would disconnect, so `lobby` in server mode shows the server parts and the other way round, and
    the entry's `panel` says which mode was drawn. `console` and `hints` close the menu and show the Archipelia Console
    or Hints window.
-2. **Settle**: at least 10 game frames and 1.5 s, so ImGui lays out and sizes the windows.
+   The optional `lobbyConnect` (menu pages) puts the Connect column's draft on Local with Auto or Manual for the capture
+   (the `Archipelia.Lobby.Location` and `Archipelia.Lobby.ConnectMode` CVars; they go back afterwards), so a held join
+   can be captured as a player sees it. The entry then also carries `lobbyConnect`.
+2. **Settle**: at least 10 game frames and 1.5 s, so ImGui lays out and sizes the windows. With `lobbyConnect: "auto"`
+   also until the lobby list has a lobby or an error, at most 10 s more (the Local list browses `localhost:38290`).
 3. **Grab**: an always-present, never-drawn GuiWindow adds an ImGui draw callback to the main viewport's foreground draw
    list. ImGui renders that list last and LUS renders ImGui last (the game is an image in the "Main Game" window), so
    when the DirectX 11 backend runs the callback the bound render target is the swap chain's back buffer with the
@@ -175,7 +182,8 @@ import ends the run (stage `failed`). With the harness, give no preset (`--prese
 
 1. Boot straight past the title (existing boot-sequence CVars), audio muted, window small.
 2. Import `importYaml` when given, apply `options`, set the slot CVar, select the mode, and join: `LobbyMode::Start(...)` or
-   Server-mode Connect.
+   Server-mode Connect. With `holdJoin` it stops before the join (stage `holding`; Server mode also leaves the address,
+   name and password untouched) and joins on the `join` command.
 3. On seed ready: create a Randomizer file in `saveSlot` from the built seed and load it into gameplay (the same path
    File Select uses; see File Select paths), so ApSave binds it and the bridge runs.
 4. Report every received item, whether it was given, and the `watchItems` state from the save context.
@@ -191,8 +199,13 @@ wait for the watch item to be `has: true`, run the extra steps below, send `quit
 the result JSON. Server mode: same, but host a plain Archipelago 0.6.7 room from a pre-generated seed (no second game) and
 send the item through the room console.
 
-**Captures** (`--captures <dir>`): the run uses a 1280x800 window with multi-viewports off and asks for PNGs at fixed
-points: `options.png` as soon as the join starts; in lobby mode `lobby-pending.png` (or `lobby-ready.png`) when the join
+**Captures** (`--captures <dir>`): the run uses a 1280x800 window with multi-viewports off, holds the join (`holdJoin`) and
+asks for PNGs at fixed points. Before the join, in lobby mode `setup-auto.png` (Lobby on Local + Auto, with the test lobby
+in the list) and `setup-manual.png` (Manual: address and code fields), in server mode `setup-server.png` (empty fields); then
+the harness sends `join`. In lobby mode `--captures` and `--lobby-auto` start the headless server on port 38290 (the
+Local list browses that port) and create the lobby shown on the network (`options.listed`), so `lobby.browse` lists it.
+`--lobby-auto` also makes SoH join it by the list (`lobby.auto: true`) instead of by the code. After the join:
+`options.png` as soon as the join starts; in lobby mode `lobby-pending.png` (or `lobby-ready.png`) when the join
 reports, before the host consents; after the item arrived, the harness sends the room command `/hint <slot> <item>` (so
 the Hints window and the console have content), waits 3 s, then takes `lobby-started.png` (lobby mode) or `server.png`
 (server mode), `console.png` and `hints.png`. A capture that fails is listed in the summary and does not fail the run.

@@ -312,6 +312,10 @@ bool Start(const JoinRequest& request) {
     return true;
 }
 
+JoinTarget CurrentTarget() {
+    return { sLast.address, sLast.lobby };
+}
+
 void Leave(bool keepRoom) {
     if (sStarted) {
         sClient.Leave();

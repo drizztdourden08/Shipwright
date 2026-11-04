@@ -18,11 +18,10 @@ void ClearRowError(const std::string& key);
 // The display name of the option, else its key.
 std::string OptionTitle(const OptionDef& def);
 
-// The label of a row ('suffix' dimmed after it), then the first line of the docstring as a dimmed one-liner.
-// The full docstring is the tooltip of both.
-void DrawRowTitle(const OptionDef& def, const std::string& suffix = std::string());
-// Just the dimmed one-liner.
-void DrawHelpLine(const OptionDef& def);
+// The label of a row ('suffix' dimmed after it). No help line: the full docstring is the tooltip, followed by 'extra'
+// (what the selected choice does) when it is given.
+void DrawRowTitle(const OptionDef& def, const std::string& suffix = std::string(),
+                  const std::string& extra = std::string());
 
 bool DrawDict(const OptionDef& def, OptionsState& state);
 // A set or list: a filter box, buttons for the names shown, and a scrollable checklist of every allowed name.
