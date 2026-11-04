@@ -15,7 +15,10 @@
 #include "soh/Network/Archipelia/Gui/ApHintWindow.h"
 #include "soh/Network/Archipelia/Gui/ApStatusOverlay.h"
 #include "soh/Network/Archipelia/Gui/LobbyConnectPanel.h"
+#include "soh/Network/Archipelia/Gui/LobbySummary.h"
+#include "soh/Network/Archipelia/Gui/OptionsPanel.h"
 #include "soh/Network/Archipelia/Gui/PageLayout.h"
+#include "soh/Network/Archipelia/Gui/PageSteps.h"
 #include "soh/Network/Archipelia/Options/ApCVars.h"
 #include "soh/SohGui/SohGui.hpp"
 #include "soh/SohGui/UIWidgets.hpp"
@@ -47,11 +50,12 @@ void Follow(FieldState& field, const std::string& stored) {
     }
 }
 
-// Draws "label above, box below". The caller applies the edit. Returns true when the text changed.
-bool DrawField(const char* label, const char* id, FieldState& field, bool secret, bool disabled, const char* hint) {
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted(label);
-    if (PlaceholderInput(id, &field.text, FitWidth(24.0f), hint, secret, disabled)) {
+// A row with the label on the left and the box at the right edge. The caller applies the edit. Returns true when the
+// text changed.
+bool DrawFieldRow(const char* label, const char* id, FieldState& field, bool secret, bool disabled, const char* hint) {
+    const float width = RowInputWidth(label);
+    BeginSpaceBetweenRow(label, width, 6.0f);
+    if (PlaceholderInput(id, &field.text, width, hint, secret, disabled)) {
         field.synced = field.text;
         return true;
     }
@@ -96,6 +100,8 @@ void DrawStatusLine(ArchipeliaService& service) {
     }
 }
 
+} // namespace
+
 // Which save file this room is tied to. A bound file only plays its own room and slot.
 void DrawBoundLine() {
     ImGui::AlignTextToFramePadding();
@@ -105,8 +111,6 @@ void DrawBoundLine() {
         WrappedDisabled("Not bound to a save file");
     }
 }
-
-} // namespace
 
 // The Hints, Console and Status overlay toggles on one row (the first one starts the row, the others follow it).
 void DrawWindowButtons() {
@@ -184,35 +188,19 @@ bool ServerInRoom() {
     return ArchipeliaService::GetInstance().GetStatus() == Status::Connected;
 }
 
-// Left panel in server mode: only the name (the player YAML name, the same CVar as in lobby mode).
-void DrawServerConfig() {
-    DrawNameRow(ServerActive());
+int ServerSessionStep() {
+    switch (ArchipeliaService::GetInstance().GetStatus()) {
+        case Status::Connecting:
+            return 2;
+        case Status::Connected:
+            return 3;
+        default:
+            return 0;
+    }
 }
 
-// The container in server mode: the address and password (read-only while connected), the save file the room is
-// bound to, the seed step and the client toggles.
-void DrawServerPane() {
-    ArchipeliaService& service = ArchipeliaService::GetInstance();
-    const bool active = ServerActive();
-
-    static FieldState sAddress;
-    static FieldState sPassword;
-
-    Follow(sAddress, service.GetAddress());
-    Follow(sPassword, service.GetPassword());
-
-    if (DrawField("Address", "##ApAddress", sAddress, false, active, AP_DEFAULT_SERVER_ADDRESS)) {
-        service.SetAddress(sAddress.text);
-    }
-    if (DrawField("Password", "##ApPassword", sPassword, true, active, "Leave empty if the room has none")) {
-        service.SetPassword(sPassword.text);
-    }
-
-    Spacer(4.0f);
-    DrawBoundLine();
-    DrawSeedBanner();
-
-    ImGui::Separator();
+// The client toggles: shown on the Connect step and again while playing, so they stay reachable in the room.
+static void DrawServerToggles() {
     if (CVarCheckbox("Death Link##ApDeathLink", CVAR_AP_DEATH_LINK,
                      CheckboxOptions()
                          .Tooltip("Die when another player with Death Link dies, and make them die when you do.")
@@ -228,8 +216,53 @@ void DrawServerPane() {
                  CheckboxOptions().Tooltip("Hide the lines about other players' items and chat.").Color(THEME_COLOR));
 }
 
-// The line under the container: the connection status on the left, Connect (Disconnect while connected) on the right.
-void DrawServerAction() {
+// The Connect step: the address and password (read-only while connecting), the name, and the client toggles.
+void DrawServerJoinStep() {
+    ArchipeliaService& service = ArchipeliaService::GetInstance();
+    const bool active = ServerActive();
+
+    static FieldState sAddress;
+    static FieldState sPassword;
+
+    Follow(sAddress, service.GetAddress());
+    Follow(sPassword, service.GetPassword());
+
+    if (DrawFieldRow("Address", "##ApAddress", sAddress, false, active, AP_DEFAULT_SERVER_ADDRESS)) {
+        service.SetAddress(sAddress.text);
+    }
+    if (DrawFieldRow("Password", "##ApPassword", sPassword, true, active, "Leave empty if the room has none")) {
+        service.SetPassword(sPassword.text);
+    }
+    DrawNameRow(active);
+
+    ImGui::SeparatorText("Client");
+    DrawServerToggles();
+}
+
+// Playing: the same layout as the lobby session (Host approval, Ready, Playing), with the Archipelago room itself.
+void DrawServerSessionStep() {
+    ArchipeliaService& service = ArchipeliaService::GetInstance();
+    ServerInfo info;
+    info.server = service.GetAddress();
+    info.name = service.GetSlotName();
+    DrawServerInformation(info);
+
+    ImGui::SeparatorText("Status");
+    DrawBoundLine();
+    DrawSeedBanner();
+    DrawPlayerList(nullptr);
+
+    ImGui::SeparatorText("Client");
+    DrawServerToggles();
+    ImGui::SeparatorText("Windows");
+    DrawWindowButtons();
+
+    Spacer(4.0f);
+    DrawOptionsReadOnly();
+}
+
+// The line under the container: the connection status on the left, Next: Connect / Connect / Disconnect on the right.
+void DrawServerAction(int step) {
     ArchipeliaService& service = ArchipeliaService::GetInstance();
     const ImVec2 buttonSize(ActionButtonWidth(), 0.0f);
     if (!BeginActionLine("##ApServerAction")) {
@@ -240,6 +273,11 @@ void DrawServerAction() {
     if (ServerActive()) {
         if (Button("Disconnect##ApDisconnect", ButtonOptions().Size(buttonSize).Color(Colors::Red))) {
             service.Disconnect();
+            SetPreJoinStep(kStepJoin);
+        }
+    } else if (step == kStepOptions) {
+        if (Button("Next: Connect##ApNext", ButtonOptions().Size(buttonSize).Color(THEME_COLOR))) {
+            SetPreJoinStep(kStepJoin);
         }
     } else {
         // Highlighted once the address and the name are filled.

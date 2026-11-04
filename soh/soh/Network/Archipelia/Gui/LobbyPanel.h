@@ -4,20 +4,27 @@
 
 namespace Archipelia {
 
-// Archipelia lobby mode of the Archipelia page, in the three places the page draws it. All are meant to be called
-// from the page every frame; the config rows first (they read the lobby state for the frame).
-// Left panel: Lobby on, Connection and Name (DrawLobbyConnect's rows, locked while a lobby session runs).
-void DrawLobbyConfig();
-// The big container: the lobbies of the servers around (Auto) or the host, port and lobby code (Manual), and the lobby
-// that was picked. Once a lobby session runs it shows the session instead: the step strip, the session values, the
-// Room block once the host started the room, the Archipelago connection to that room (Disconnect room), the seed
-// step and the progress log.
-void DrawLobbyPane();
-// The line under the container: the status of the join on the left, Join lobby (Leave lobby while a session runs) on
-// the right. Joining sends the player YAML of the Archipelago options section.
-void DrawLobbyAction();
-// True while the host's room is started or its Archipelago connection is still open (the Hints / Console / Status
-// overlay buttons are shown then).
+// Archipelia lobby mode of the Archipelia page, as the steps of the lobby wizard (PageSteps.h). All are meant to be
+// called from the page every frame.
+
+// 0 while no lobby session runs; else the step the session is at: 3 Host approval (joining, uploading or waiting for
+// the host's approval), 4 Ready (approved, waiting for the room), 5 Playing (the room started and Archipelago is
+// connected). A room kept from an earlier run counts as a session.
+int LobbySessionStep();
+// The last join failed (the page stays on the Join lobby step and the status line says why).
+bool LobbyJoinFailed();
+
+// Join lobby step: Lobby on, Detection and Name rows, then the inner container (the detected lobbies, or the host,
+// port and lobby code), the lobby that was picked, the seat, and a saved seat that can be forgotten.
+void DrawLobbyJoinStep();
+// Host approval, Ready and Playing: server information, the Archipelago connection to the room, the players, the
+// progress log, the Hints / Console / Status overlay buttons, and on Playing the Archipelago options read-only.
+void DrawLobbySessionStep(bool playing);
+// The line under the container: the whole status of the join on the left, wrapped; on the right "Next: Join lobby"
+// (Options step), "Join lobby" (Join step) or the one red "Leave lobby", which also closes the Archipelago connection to
+// the room. Joining sends the player YAML of the Archipelago options. `step` is the step the page shows.
+void DrawLobbyAction(int step);
+// True while the host's room is started or its Archipelago connection is still open.
 bool LobbyInRoom();
 
 } // namespace Archipelia

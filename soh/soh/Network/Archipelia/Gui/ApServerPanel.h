@@ -4,15 +4,21 @@
 
 namespace Archipelia {
 
-// Archipelago server mode of the Archipelia page, in the three places the page draws it. Connection goes through
-// ArchipeliaService, so the CVars (Options/ApCVars.h) stay the single source of the fields.
-// Left panel: the Name row.
-void DrawServerConfig();
-// The big container: address, password, the bound save file, the seed step and the client toggles (DeathLink and the
-// others).
-void DrawServerPane();
-// The line under the container: the connection status on the left, Connect / Disconnect on the right.
-void DrawServerAction();
+// Archipelago server mode of the Archipelia page, as the steps of the server wizard (PageSteps.h): 1 Options,
+// 2 Connect, 3 Playing. Connection goes through ArchipeliaService, so the CVars (Options/ApCVars.h) stay the single
+// source of the fields.
+
+// 0 while the client is not connecting; 2 while it connects (the Connect step stays, with Disconnect); 3 once connected.
+int ServerSessionStep();
+
+// Connect step: Address, Password, Name rows and the client toggles (Death Link and the others).
+void DrawServerJoinStep();
+// Playing: server information, the bound save file and seed step, the players, the client toggles, the overlay window
+// buttons and the Archipelago options read-only.
+void DrawServerSessionStep();
+// The line under the container: the whole connection status on the left, wrapped; on the right "Next: Connect"
+// (Options step), "Connect" (Connect step) or the red "Disconnect". `step` is the step the page shows.
+void DrawServerAction(int step);
 // True while the client is connected to the room (the Hints / Console / Status overlay buttons are shown then).
 bool ServerInRoom();
 
@@ -22,6 +28,9 @@ void DrawWindowButtons();
 // The seed step shared by the server and the lobby session: the "Prepare seed" button before a seed exists, and the
 // instructions for File Select once it does (nothing when the loaded file is already bound).
 void DrawSeedBanner();
+
+// Which save file this room is tied to (shared by the server and the lobby session).
+void DrawBoundLine();
 
 } // namespace Archipelia
 

@@ -14,6 +14,7 @@
 #include "soh/Network/Archipelia/Gui/GuiText.h"
 #include "soh/Network/Archipelia/Gui/ErrorTexts.h"
 #include "soh/Network/Archipelia/Gui/PageLayout.h"
+#include "soh/Network/Archipelia/Gui/SegmentedControl.h"
 #include "soh/Network/Archipelia/Lobby/LobbyBrowser.h"
 #include "soh/Network/Archipelia/Lobby/LobbyCVars.h"
 #include "soh/Network/Archipelia/Lobby/LobbyDiscovery.h"
@@ -342,13 +343,6 @@ void DrawSeatSelect(const LobbyCheck& check, std::string* seat) {
 
 } // namespace
 
-bool SegmentButton(const char* label, bool selected, bool disabled, const char* disabledTip) {
-    ButtonOptions options = ButtonOptions().Size(Sizes::Inline).Color(selected ? THEME_COLOR : Colors::Gray);
-    options.disabled = disabled;
-    options.disabledTooltip = disabledTip;
-    return Button(label, options) && !selected;
-}
-
 bool PlaceholderInput(const char* id, std::string* text, float width, const char* placeholder, bool secret,
                       bool disabled) {
     InputOptions options = InputOptions().Color(THEME_COLOR).Size(ImVec2(width, 0));
@@ -364,7 +358,7 @@ bool PlaceholderInput(const char* id, std::string* text, float width, const char
     return changed;
 }
 
-void DrawLobbyConfigRows(bool locked) {
+void DrawLobbyJoinRows(bool locked) {
     int location = std::clamp(CVarGetInteger(CVAR_LOBBY_LOCATION, kLocal), 0, 2);
     const int mode = EffectiveMode(location);
 
@@ -372,33 +366,28 @@ void DrawLobbyConfigRows(bool locked) {
     static const char* const kLocations[] = { "Local", "LAN", "Remote" };
     static const char* const kTips[] = { "A server on this computer.", "A server on the same network.",
                                          "A server on the internet." };
-    BeginSpaceBetweenRow("Lobby on", SegmentsWidth(kLocations, 3));
-    for (int i = kLocal; i <= kRemote; i++) {
-        if (i > 0) {
-            ImGui::SameLine();
-        }
-        const std::string label = std::string(kLocations[i]) + "##ApLobbyLocation" + std::to_string(i);
-        if (SegmentButton(label.c_str(), location == i, false, "")) {
-            CVarSetInteger(CVAR_LOBBY_LOCATION, i);
-            Save();
-            location = i;
-            sPick = Pick();
-        }
-        if (ImGui::IsItemHovered()) {
-            ImGui::SetTooltip("%s", kTips[i]);
-        }
+    SegmentedOptions locationOptions;
+    locationOptions.tooltips = kTips;
+    BeginSpaceBetweenRow("Lobby on", SegmentedControlWidth(kLocations, 3));
+    if (SegmentedControl("##ApLobbyLocation", kLocations, 3, &location, locationOptions)) {
+        CVarSetInteger(CVAR_LOBBY_LOCATION, location);
+        Save();
+        sPick = Pick();
     }
 
     static const char* const kModes[] = { "Auto", "Manual" };
-    BeginSpaceBetweenRow("Connection", SegmentsWidth(kModes, 2));
-    if (SegmentButton("Auto##ApLobbyModeAuto", mode == kAuto, location == kRemote,
-                      "A server on the internet is not found by itself: use Manual.")) {
-        CVarSetInteger(CVAR_LOBBY_CONNECT_MODE, kAuto);
-        Save();
-    }
-    ImGui::SameLine();
-    if (SegmentButton("Manual##ApLobbyModeManual", mode == kManual, false, "")) {
-        CVarSetInteger(CVAR_LOBBY_CONNECT_MODE, kManual);
+    static const char* const kModeTips[] = { "Pick the lobby from the ones found by themselves.",
+                                             "Type the server address and the lobby code." };
+    static const char* const kModeOffTips[] = { "A server on the internet is not found by itself: use Manual.", "" };
+    const bool modeOff[] = { location == kRemote, false };
+    SegmentedOptions modeOptions;
+    modeOptions.tooltips = kModeTips;
+    modeOptions.disabled = modeOff;
+    modeOptions.disabledTips = kModeOffTips;
+    int picked = mode;
+    BeginSpaceBetweenRow("Detection", SegmentedControlWidth(kModes, 2));
+    if (SegmentedControl("##ApLobbyDetection", kModes, 2, &picked, modeOptions)) {
+        CVarSetInteger(CVAR_LOBBY_CONNECT_MODE, picked);
         Save();
     }
     ImGui::EndDisabled();
@@ -406,10 +395,7 @@ void DrawLobbyConfigRows(bool locked) {
 
 void DrawNameRow(bool locked) {
     FollowFields();
-    const float labelWidth = ImGui::CalcTextSize("Name").x + ImGui::GetStyle().ItemSpacing.x;
-    const float width =
-        std::max(ImGui::GetFontSize() * 4.0f,
-                 std::min(ImGui::GetFontSize() * 20.0f, ImGui::GetContentRegionAvail().x - labelWidth));
+    const float width = RowInputWidth("Name");
     BeginSpaceBetweenRow("Name", width, 6.0f);
     if (PlaceholderInput("##ApNameSlot", &sSlot.text, width, kNamePlaceholder, false, locked)) {
         sSlot.synced = sSlot.text;
@@ -430,12 +416,18 @@ LobbyChoice DrawLobbyConnect(bool active, const Lobby::LobbyView& view) {
 
     if (!active) {
         browser.Touch();
-        if (mode == kAuto) {
-            DrawAutoList(location);
-        } else {
-            browser.SetServers({}); // nothing is listed in Manual: no browsing traffic
-            DrawManual(location);
+        // The inner container: the detected lobbies (a fixed height, they scroll) or the manual fields (their own height).
+        const bool listed = mode == kAuto;
+        const ImGuiChildFlags boxFlags = ImGuiChildFlags_Borders | (listed ? 0 : ImGuiChildFlags_AutoResizeY);
+        if (ImGui::BeginChild("##ApLobbyBox", ImVec2(0, listed ? ImGui::GetFontSize() * 11.0f : 0.0f), boxFlags)) {
+            if (listed) {
+                DrawAutoList(location);
+            } else {
+                browser.SetServers({}); // nothing is listed in Manual: no browsing traffic
+                DrawManual(location);
+            }
         }
+        ImGui::EndChild();
         Spacer(4.0f);
     }
 

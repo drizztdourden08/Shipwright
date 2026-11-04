@@ -8,13 +8,22 @@
 
 namespace Archipelia {
 
-// The values of the running lobby session as read-only rows (they replace the input boxes while a session is
-// active). `lobby` is the lobby code, or the name of the lobby picked from the list.
-void DrawSessionValues(const std::string& server, const std::string& lobby, const std::string& name);
+// What the session part of the page (Host approval, Ready, Playing; Playing in server mode) shows about where it is.
+struct ServerInfo {
+    bool lobbyMode = false;  // adds the Lobby and Room address rows
+    std::string server;      // the lobby server (lobby mode) or the Archipelago server (server mode)
+    std::string lobby;       // the lobby code, or the name of the lobby picked from the list
+    std::string name;        // the player / slot name
+    std::string roomAddress; // lobby mode: the room the host started; empty = not known yet
+};
 
-// The Room block of a started lobby: room address, seed, slot, and how many players play which games. What the
-// Archipelago client has not received yet shows as "waiting for room data".
-void DrawRoomSummary(const Lobby::LobbyView& view);
+// "Server information": server, lobby, name, room address, seed and slot. What the Archipelago client has not received
+// yet shows as "waiting for room data".
+void DrawServerInformation(const ServerInfo& info);
+
+// "Players": in the room the players with their game; before it (lobby mode, `view` given) our own slots with their
+// approval state and how many other members are approved.
+void DrawPlayerList(const Lobby::LobbyView* view);
 
 } // namespace Archipelia
 

@@ -16,7 +16,9 @@
 #include "soh/Network/Archipelia/Gui/LobbyConnectPanel.h"
 #include "soh/Network/Archipelia/Gui/LobbyProgressLog.h"
 #include "soh/Network/Archipelia/Gui/LobbySummary.h"
+#include "soh/Network/Archipelia/Gui/OptionsPanel.h"
 #include "soh/Network/Archipelia/Gui/OptionsState.h"
+#include "soh/Network/Archipelia/Gui/PageSteps.h"
 #include "soh/Network/Archipelia/Gui/PageLayout.h"
 #include "soh/Network/Archipelia/Lobby/LobbyCVars.h"
 #include "soh/Network/Archipelia/Lobby/LobbyMessages.h"
@@ -46,60 +48,8 @@ bool sStarting = false; // Join was accepted but the connection has not opened y
 
 // ---- Pieces of the page -----------------------------------------------------------------------------------------
 
-// 0 = nothing reached yet, 1..5 = the strip steps. Options, Join, Host approval, Ready, Room.
-int StepOf(LobbyPhase phase) {
-    switch (phase) {
-        case LobbyPhase::Info:
-        case LobbyPhase::Hello:
-        case LobbyPhase::Uploading:
-            return 2;
-        case LobbyPhase::Pending:
-            return 3;
-        case LobbyPhase::Ready:
-            return 4;
-        case LobbyPhase::Started:
-            return 5;
-        default:
-            return 1;
-    }
-}
-
 bool IsActive(LobbyPhase phase) {
     return phase != LobbyPhase::Idle && phase != LobbyPhase::Failed;
-}
-
-void DrawSteps(const LobbyView& view) {
-    static const char* const kLabels[] = { "1 Options", "2 Join", "3 Host approval", "4 Ready", "5 Room" };
-    static int sLastStep = 1; // where a failed join stopped
-    if (view.phase != LobbyPhase::Failed) {
-        sLastStep = StepOf(view.phase);
-    }
-    const int current = sLastStep;
-    // The strip wraps to a new line when the next step does not fit in the column.
-    const float avail = ImGui::GetContentRegionAvail().x;
-    const float dotWidth = ImGui::CalcTextSize("\xC2\xB7").x + ImGui::GetStyle().ItemSpacing.x * 2.0f;
-    float used = 0.0f;
-    for (int i = 1; i <= 5; i++) {
-        const float width = ImGui::CalcTextSize(kLabels[i - 1]).x;
-        if (i > 1 && used + dotWidth + width <= avail) {
-            ImGui::SameLine();
-            ImGui::TextDisabled("%s", "\xC2\xB7"); // middle dot
-            ImGui::SameLine();
-            used += dotWidth + width;
-        } else {
-            used = width;
-        }
-        // Colour only: the current step in yellow (green once the room started, red when the join failed), the steps
-        // before it in the ok colour, the ones after it dim.
-        if (i == current) {
-            const ImVec4 color = view.phase == LobbyPhase::Failed ? kRed : kYellow;
-            ImGui::TextColored(view.phase == LobbyPhase::Started ? kGreen : color, "%s", kLabels[i - 1]);
-        } else if (i < current) {
-            ImGui::TextColored(kGreen, "%s", kLabels[i - 1]);
-        } else {
-            ImGui::TextDisabled("%s", kLabels[i - 1]);
-        }
-    }
 }
 
 void DrawStatusHeader(const LobbyView& view) {
@@ -250,37 +200,50 @@ void Sync() {
         sStarting = false;
     }
     sActive = IsActive(sView.phase) || sStarting;
-}
-
-// The Archipelago connection to the host's room, with Disconnect room and the seed step. After Leave lobby the room
-// can still be connected.
-void DrawRoomBlock() {
-    Spacer(4.0f);
-    DrawRoomConnection();
-    if (LobbyMode::HasRoom()) {
-        if (Button("Disconnect room##ApLobbyDisconnectRoom", ButtonOptions().Size(Sizes::Inline).Color(Colors::Red))) {
-            LobbyMode::DisconnectRoom();
-            sLog.Add(LogMark::Ok, "Disconnected from the room.");
-        }
+    static bool sWasFailed = false;
+    const bool failed = sView.phase == LobbyPhase::Failed;
+    if (failed && !sWasFailed) {
+        SetPreJoinStep(kStepJoin); // a join that failed (by the button or not) is shown on the Join lobby step
     }
-    DrawSeedBanner();
+    sWasFailed = failed;
 }
 
-// What Join lobby does with the page's choice; set by DrawLobbyPane in every frame, read by DrawLobbyAction.
+// What Join lobby does with the page's choice; set by DrawLobbyJoinStep / DrawLobbySessionStep in every frame, read by
+// DrawLobbyAction.
 LobbyChoice sChoice;
 
 } // namespace
 
-void DrawLobbyConfig() {
+int LobbySessionStep() {
     Sync();
-    DrawLobbyConfigRows(sActive);
-    DrawNameRow(sActive);
+    const bool connected = ArchipeliaService::GetInstance().GetStatus() == Status::Connected;
+    if (sActive) {
+        switch (sView.phase) {
+            case LobbyPhase::Ready:
+                return 4;
+            case LobbyPhase::Started:
+                return connected ? 5 : 4;
+            default:
+                return 3; // joining, uploading or waiting for the host's approval
+        }
+    }
+    if (LobbyMode::HasRoom()) {
+        return connected ? 5 : 4; // a room kept from an earlier run, or left open
+    }
+    return 0;
 }
 
-void DrawLobbyPane() {
+bool LobbyJoinFailed() {
     Sync();
-    const LobbyView& view = sView;
-    sChoice = DrawLobbyConnect(sActive, view);
+    return sView.phase == LobbyPhase::Failed;
+}
+
+void DrawLobbyJoinStep() {
+    Sync();
+    DrawLobbyJoinRows(sActive);
+    DrawNameRow(sActive);
+    Spacer(4.0f);
+    sChoice = DrawLobbyConnect(sActive, sView);
     if (!sActive) {
         // The lobbies or the fields were drawn by DrawLobbyConnect; a saved seat can be forgotten here.
         if (LobbyMode::HasSavedSeat(sChoice.address, sChoice.lobby)) {
@@ -291,31 +254,49 @@ void DrawLobbyPane() {
                 sLog.Clear();
             }
         }
-        if (LobbyMode::HasRoom()) {
-            ImGui::Separator();
-            DrawRoomBlock(); // the room of a lobby that was left stays connected until Disconnect room
-        }
         DrawLog(); // how the last join went
-        return;
     }
-
-    DrawSteps(view);
-    DrawSessionValues(sChoice.address, sChoice.lobbyLabel, sChoice.name);
-    if (view.phase == LobbyPhase::Started) {
-        DrawRoomSummary(view);
-    }
-    if (view.phase == LobbyPhase::Started || LobbyMode::HasRoom()) {
-        DrawRoomBlock();
-    }
-    DrawLog();
 }
 
-void DrawLobbyAction() {
+// Host approval, Ready and Playing share this: the server information, the connection to the room, the players, the
+// progress log and the overlay window buttons; on Playing the Archipelago options come back read-only at the bottom.
+void DrawLobbySessionStep(bool playing) {
+    Sync();
+    const LobbyView& view = sView;
+    sChoice = DrawLobbyConnect(true, view);
+    ServerInfo info;
+    info.lobbyMode = true;
+    info.server = sChoice.address;
+    info.lobby = sChoice.lobbyLabel;
+    info.name = sChoice.name;
+    info.roomAddress = view.roomAddress;
+    DrawServerInformation(info);
+
+    if (view.phase == LobbyPhase::Started || LobbyMode::HasRoom()) {
+        ImGui::SeparatorText("Status");
+        DrawRoomConnection();
+        DrawBoundLine();
+        DrawSeedBanner();
+    }
+    DrawPlayerList(&view);
+    DrawLog();
+    if (LobbyInRoom()) {
+        ImGui::SeparatorText("Windows");
+        DrawWindowButtons();
+    }
+    if (playing) {
+        Spacer(4.0f);
+        DrawOptionsReadOnly();
+    }
+}
+
+void DrawLobbyAction(int step) {
     Sync();
     const LobbyView& view = sView;
     OptionsState& options = OptionsState::Instance();
     const PlayerYamlResult& yaml = options.Preview();
     const ImVec2 buttonSize(ActionButtonWidth(), 0.0f);
+    const bool inSession = sActive || LobbyMode::HasRoom();
 
     if (!BeginActionLine("##ApLobbyAction")) {
         return;
@@ -325,24 +306,26 @@ void DrawLobbyAction() {
     if (!error.empty() && view.phase != LobbyPhase::Failed && view.phase != LobbyPhase::Started) {
         WrappedColored(kRed, "%s", error.c_str());
     }
-    if (!yaml.ok && !sActive) {
+    if (!yaml.ok && !inSession) {
         WrappedColored(kYellow, "The player YAML is not valid yet: %s",
                        yaml.issues.empty() ? "see the Archipelago options." : yaml.issues.front().c_str());
     }
 
     NextActionCell();
-    if (sActive) {
+    if (inSession) {
         ButtonOptions leave = ButtonOptions().Size(buttonSize).Color(Colors::Red);
-        leave.tooltip = "Leaves the lobby. A room that already started keeps its Archipelago connection: use "
-                        "Disconnect room to close that too.";
+        leave.tooltip = "Leaves the lobby and closes the Archipelago connection to its room.";
         if (Button("Leave lobby##ApLobbyLeave", leave)) {
-            const bool keeping = LobbyMode::HasRoom();
-            LobbyMode::Leave(true);
+            LobbyMode::Leave(false);
             sStarting = false;
             sLog.Clear();
-            if (keeping) {
-                sLog.Add(LogMark::Ok, "Left the lobby. The Archipelago connection to the room stays open.");
-            }
+            SetPreJoinStep(kStepJoin);
+        }
+    } else if (step == kStepOptions) {
+        ButtonOptions next = ButtonOptions().Size(buttonSize).Color(THEME_COLOR);
+        next.tooltip = "Pick the lobby to join.";
+        if (Button("Next: Join lobby##ApLobbyNext", next)) {
+            SetPreJoinStep(kStepJoin);
         }
     } else {
         // Highlighted once a lobby is picked (Auto) or the fields are filled (Manual).

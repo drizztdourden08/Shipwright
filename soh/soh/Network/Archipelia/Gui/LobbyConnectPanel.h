@@ -23,31 +23,27 @@ struct LobbyChoice {
     std::string missing;       // when not ready: what is missing, as a short sentence
 };
 
-// The connection hierarchy of the Lobby page, as RotP has it:
-//   Lobby on:   Local | LAN | Remote          (DrawLobbyConfigRows, left panel)
-//   Connection: Auto | Manual                 (the same panel; Remote has Manual only)
-//   Name                                      (DrawNameRow, the same panel, both connection types)
-// and in the big container on the right (DrawLobbyConnect):
+// The connection hierarchy of the Join lobby step, as RotP has it:
+//   Lobby on:   Local | LAN | Remote          (DrawLobbyJoinRows, segmented control)
+//   Detection:  Auto | Manual                 (the same rows; Remote has Manual only)
+//   Name                                      (DrawNameRow, both connection types)
+// then, in an inner bordered container (DrawLobbyConnect):
 //     Auto:   the lobbies of the servers around, refreshed every few seconds; pick one
 //     Manual: address (host and port) and lobby code
-//   then, for both: the lobby that was picked or typed and a Seat select when the lobby holds seats.
+//   and under it, for both: the lobby that was picked or typed and a Seat select when the lobby holds seats.
 // While a lobby session runs (`active`) nothing is drawn in the container; the choice is read from the live session
 // (`view` and LobbyMode::CurrentTarget), not from the draft.
 
-// Lobby on and Connection rows, label on the left and the segments at the right edge. `locked` greys them out.
-void DrawLobbyConfigRows(bool locked);
+// Lobby on and Detection rows, label on the left and the segmented control at the right edge. `locked` greys them out.
+void DrawLobbyJoinRows(bool locked);
 
 // The Name row (the player / slot name CVar), label on the left and the box at the right edge. Both connection types.
 void DrawNameRow(bool locked);
 
-// The container of the Lobby page (list or fields, the lobby that was picked, the seat) and what the page has
-// gathered. Draws into the current region; call it in every frame the page is shown (that is what keeps the list
+// The inner container of the Join lobby step (list or fields), then the lobby that was picked and the seat, and what
+// the page has gathered. Draws into the current region; call it in every frame the page is shown (that is what keeps the list
 // fresh, Lobby/LobbyBrowser.h).
 LobbyChoice DrawLobbyConnect(bool active, const Lobby::LobbyView& view);
-
-// One button of a segmented choice (the selected one in the theme colour, the others grey). True when an unselected,
-// enabled segment was pressed. Used by the lobby connection rows and the mode switch of the Archipelia page.
-bool SegmentButton(const char* label, bool selected, bool disabled, const char* disabledTip);
 
 // A text box `width` pixels wide with a placeholder drawn inside it while it is empty (UIWidgets::InputString draws
 // its own at a fixed x, which is wrong for a box that is not at the left edge of the window). True when the text

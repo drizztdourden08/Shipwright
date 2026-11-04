@@ -16,10 +16,6 @@
 // The file path typed in the Options page for Import YAML / Export YAML. String.
 #define CVAR_ARCHIPELIA_YAML_PATH CVAR_SETTING("Archipelia.YamlPath")
 
-// Whether the "Archipelago options" section at the bottom of the Archipelia page is open (integer, 1 = open, default
-// closed).
-#define CVAR_ARCHIPELIA_OPTIONS_OPEN CVAR_SETTING("Archipelia.OptionsOpen")
-
 // The schema files, relative to the folder holding the executable (Ship::Context::GetPathRelativeToAppBundle).
 // If a file is not found there, the same relative path under the SoH user data folder is tried, so a newer
 // schema can be dropped in without touching the install.

@@ -110,18 +110,20 @@ and run one at a time:
 
 1. **Show**: `options`, `lobby` and `server` all open the F1 menu on the one Archipelia page (the CVars
    `gSettings.Menu.ActiveHeader` and `gSettings.Menu.ArchipeliaSidebarSection`, as `ShowRandomizerSettingsMenu` does,
-   then `SohMenu::Show`). The header has no left menu; the page has two rows. Row 1 has two columns: the configuration
-   panel on the left (Connection type, then Configuration: Lobby on, Connection Auto/Manual, Name) and the big
-   container on the right (the lobby list in Auto, the host / port / lobby code fields in Manual, the server fields in
-   server mode, the session once joined), with the status line and the Join lobby / Connect button under it. Row 2 is
-   the collapsible "Archipelago options" (closed by default, remembered in `Archipelia.OptionsOpen`; the YAML preview is
-   in it). Row 1 draws the lobby or the server parts of the current connection mode; switching the mode would
-   disconnect, so `lobby` in server mode shows the server parts and the other way round, and the entry's `panel` says
-   which mode was drawn. `options` also opens row 2 and scrolls it into view for the grab, and puts the CVar back
-   afterwards. `console` and `hints` close the menu and show the Archipelia Console or Hints window.
-   The optional `lobbyConnect` (menu pages) puts the connection draft on Local with Auto or Manual for the capture
-   (the `Archipelia.Lobby.Location` and `Archipelia.Lobby.ConnectMode` CVars; they go back afterwards), so a held join
-   can be captured as a player sees it. The entry then also carries `lobbyConnect`.
+   then `SohMenu::Show`). The header has no left menu. The page has the Connection type (a Lobby | Server segmented
+   control) alone on top, a separator, and two columns: the stepper on the left (lobby: Options, Join lobby, Host
+   approval, Ready, Playing; server: Options, Connect, Playing) and on the right the title of the step, a bordered
+   container with the step's content, and the action line (the status, and the one button). Which step a capture shows:
+   `options` is the Options step (the Archipelago options; locked, but shown, when a session runs). Before the join,
+   `lobby` and `server` are the Join lobby / Connect step (the Lobby on and Detection controls, the name, the lobby list
+   or the manual fields; the server fields). After the join they are the step the session is at (Host approval, Ready or
+   Playing; Playing in server mode), which is also where the Hints / Console / Status buttons and the read-only
+   Archipelago options are. Switching the connection type would disconnect, so the page shows the run's mode, and the
+   entry's `panel` says which mode was drawn. The capture forces the step with `ForcePageStep` (`Gui/PageSteps.h`) and
+   clears it afterwards. `console` and `hints` close the menu and show the Archipelia Console or Hints window.
+   The optional `lobbyConnect` (menu pages) puts the connection draft on Local with Auto or Manual detection for the
+   capture (the `Archipelia.Lobby.Location` and `Archipelia.Lobby.ConnectMode` CVars; they go back afterwards), so a held
+   join can be captured as a player sees it. The entry then also carries `lobbyConnect`.
 2. **Settle**: at least 10 game frames and 1.5 s, so ImGui lays out and sizes the windows. With `lobbyConnect: "auto"`
    also until the lobby list has a lobby or an error, at most 10 s more (the Local list browses `localhost:38290`).
 3. **Grab**: an always-present, never-drawn GuiWindow adds an ImGui draw callback to the main viewport's foreground draw
