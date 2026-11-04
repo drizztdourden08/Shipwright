@@ -88,9 +88,9 @@ config gets a 1280x800 window and multi-viewports off (so no Archipelia window l
 
 | File | When | Page |
 |---|---|---|
-| `options.png` | the join has started | menu, Archipelia > Options (with the YAML preview) |
-| `lobby-pending.png` (or `lobby-ready.png`) | lobby mode, the join reported, before the host consents | menu, Archipelia > Archipelia: Lobby panel |
-| `lobby-started.png` / `server.png` | after the item arrived and a `/hint <slot> <item>` room command | menu, Archipelia > Archipelia: Lobby panel after Started / Server panel connected |
+| `options.png` | the join has started | menu, the Archipelia page (the options column with the YAML preview) |
+| `lobby-pending.png` (or `lobby-ready.png`) | lobby mode, the join reported, before the host consents | menu, the Archipelia page in lobby mode |
+| `lobby-started.png` / `server.png` | after the item arrived and a `/hint <slot> <item>` room command | menu, the Archipelia page after Started / in server mode, connected |
 | `console.png`, `hints.png` | right after | the Archipelia Console and Hints windows |
 
 The summary lists each file with its size, or why it failed; a failed capture does not fail the run.

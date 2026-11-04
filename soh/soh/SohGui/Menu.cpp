@@ -284,8 +284,8 @@ uint32_t Menu::DrawSearchResults(std::string& menuSearchText) {
     return searchCount;
 }
 
-void Menu::AddMenuEntry(std::string entryName, const char* entryCvar) {
-    menuEntries.emplace(entryName, MainMenuEntry{ entryName, entryCvar });
+void Menu::AddMenuEntry(std::string entryName, const char* entryCvar, bool hideSidebar) { // Archipelia
+    menuEntries.emplace(entryName, MainMenuEntry{ entryName, entryCvar, {}, {}, hideSidebar }); // Archipelia
     menuOrder.push_back(entryName);
 }
 
@@ -843,6 +843,10 @@ void Menu::DrawElement() {
     if (menuSize.x > 1600) {
         sidebarWidth = menuSize.x * 0.15f;
     }
+    const bool hideSidebar = menuEntries.at(headerIndex).hideSidebar; // Archipelia
+    if (hideSidebar) {                                                // Archipelia
+        sidebarWidth = 0;                                             // Archipelia
+    }                                                                 // Archipelia
 
     const char* sidebarCvar = menuEntries.at(headerIndex).sidebarCvar;
 
@@ -852,6 +856,7 @@ void Menu::DrawElement() {
     }
     float sectionCenterX = pos.x + (sidebarWidth / 2);
     float topY = pos.y;
+    if (!hideSidebar) { // Archipelia
     ImGui::SetNextWindowSizeConstraints({ sidebarWidth, 0 }, { sidebarWidth, columnHeight });
     ImGui::BeginChild((menuEntries.at(headerIndex).label + " Section").c_str(), { sidebarWidth, columnHeight * 3 },
                       ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize, ImGuiWindowFlags_NoTitleBar);
@@ -878,11 +883,14 @@ void Menu::DrawElement() {
         }
     }
     ImGui::EndChild();
+    } // Archipelia
     ImGui::PopFont();
 
     pos = ImVec2{ sectionCenterX + (sidebarWidth / 2), topY } + style.ItemSpacing * 2;
+    if (!hideSidebar) { // Archipelia
     window->DrawList->AddRectFilled(pos, pos + ImVec2{ 4, sectionHeight - style.FramePadding.y * 2 },
                                     ImGui::GetColorU32({ 255, 255, 255, 255 }), style.WindowRounding);
+    } // Archipelia
     pos.x += 4 + style.ItemSpacing.x;
     ImGui::SetNextWindowPos(pos + style.ItemSpacing);
     float sectionWidth = menuSize.x - sidebarWidth - 4 - style.ItemSpacing.x * 4;

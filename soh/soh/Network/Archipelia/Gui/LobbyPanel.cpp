@@ -73,11 +73,19 @@ void DrawSteps(const LobbyView& view) {
         sLastStep = StepOf(view.phase);
     }
     const int current = sLastStep;
+    // The strip wraps to a new line when the next step does not fit in the column.
+    const float avail = ImGui::GetContentRegionAvail().x;
+    const float dotWidth = ImGui::CalcTextSize("\xC2\xB7").x + ImGui::GetStyle().ItemSpacing.x * 2.0f;
+    float used = 0.0f;
     for (int i = 1; i <= 5; i++) {
-        if (i > 1) {
+        const float width = ImGui::CalcTextSize(kLabels[i - 1]).x + ImGui::CalcTextSize("[]").x;
+        if (i > 1 && used + dotWidth + width <= avail) {
             ImGui::SameLine();
             ImGui::TextDisabled("%s", "\xC2\xB7"); // middle dot
             ImGui::SameLine();
+            used += dotWidth + width;
+        } else {
+            used = width;
         }
         if (i == current) {
             const ImVec4 color = view.phase == LobbyPhase::Failed ? kRed : kYellow;
@@ -145,8 +153,7 @@ void DrawRoomConnection() {
     switch (ArchipeliaService::GetInstance().GetStatus()) {
         case Status::Connected:
             if (client.IsSnapshotReady()) {
-                ImGui::TextColored(kGreen, "Archipelago: connected as %s (team %d, slot %d)",
-                                   client.GetSnapshot().slotName.c_str(), client.GetTeam(), client.GetSlot());
+                ImGui::TextColored(kGreen, "Archipelago: connected"); // who we are is in the Room block
             } else {
                 ImGui::TextColored(kYellow, "Archipelago: connected, loading room data...");
             }
@@ -167,13 +174,12 @@ void DrawRoomConnection() {
     }
 }
 
-// Sized to what is in it (3 to 10 lines), so a short log leaves no empty box behind.
+// Sized to what is in it (3 to 10 lines), so a short log leaves no empty box behind. Nothing before the first line.
 void DrawLog() {
-    ImGui::SeparatorText("Progress");
     if (sLog.lines.empty()) {
-        ImGui::TextDisabled("Nothing yet. Press Join lobby.");
         return;
     }
+    ImGui::SeparatorText("Progress");
     const float lines = std::clamp(static_cast<float>(sLog.lines.size()) + 0.6f, 3.0f, 10.0f);
     if (ImGui::BeginChild("##ApLobbyLog", ImVec2(0, ImGui::GetTextLineHeightWithSpacing() * lines), true)) {
         for (const LogLine& line : sLog.lines) {
@@ -198,7 +204,7 @@ void Join(const LobbyChoice& choice) {
     const PlayerYamlResult& yaml = options.Preview();
     sLog.Clear();
     if (!yaml.ok) {
-        sLog.Add(LogMark::Fail, "The player YAML is not valid. Fix it on the Options page.");
+        sLog.Add(LogMark::Fail, "The player YAML is not valid. Fix it in the Archipelago options.");
         return;
     }
     if (LobbyMode::HasSavedSeat(choice.address, choice.lobby)) {
@@ -219,33 +225,36 @@ void Join(const LobbyChoice& choice) {
     sLog.Add(LogMark::Wait, "Connecting to the lobby");
 }
 
-} // namespace
+// The lobby state once per frame: the Connect column draws first and does it, the Session column reuses the result.
+LobbyView sView;
+bool sActive = false; // a lobby session runs (or a join was just accepted)
+int sSyncedFrame = -1;
 
-void DrawLobbyPanel() {
-    OptionsState& options = OptionsState::Instance();
-    options.EnsureLoaded();
-    const LobbyView view = LobbyMode::State();
-    sLog.Observe(view);
+void Sync() {
+    const int frame = ImGui::GetFrameCount();
+    if (frame == sSyncedFrame) {
+        return;
+    }
+    sSyncedFrame = frame;
+    OptionsState::Instance().EnsureLoaded();
+    sView = LobbyMode::State();
+    sLog.Observe(sView);
     for (const std::string& notice : LobbyMode::TakeNotices()) { // the saved seat was cleared, a fresh join started...
         sLog.AddNote(notice);
     }
-    if (view.phase != LobbyPhase::Idle) {
+    if (sView.phase != LobbyPhase::Idle) {
         sStarting = false;
     }
-    const bool active = IsActive(view.phase) || sStarting;
+    sActive = IsActive(sView.phase) || sStarting;
+}
 
-    DrawSteps(view);
-    if (view.phase == LobbyPhase::Started) {
-        DrawRoomSummary(view);
-    }
-    DrawStatusHeader(view);
-    const std::string error = LobbyMode::LastError();
-    if (!error.empty() && view.phase != LobbyPhase::Failed && view.phase != LobbyPhase::Started) {
-        ImGui::PushTextWrapPos(0.0f);
-        ImGui::TextColored(kRed, "%s", error.c_str());
-        ImGui::PopTextWrapPos();
-    }
-    ImGui::Separator();
+} // namespace
+
+void DrawLobbyJoin() {
+    Sync();
+    const LobbyView& view = sView;
+    const bool active = sActive;
+    OptionsState& options = OptionsState::Instance();
 
     // The connection hierarchy (Lobby on, Connection, list or address and code, lobby, seat, name). While a session
     // runs it shows the values read-only.
@@ -255,15 +264,17 @@ void DrawLobbyPanel() {
     const PlayerYamlResult& yaml = options.Preview();
     if (!yaml.ok && !active) {
         ImGui::PushTextWrapPos(0.0f);
-        ImGui::TextColored(kYellow, "The player YAML from the Options page is not valid yet: %s",
-                           yaml.issues.empty() ? "see the Options page." : yaml.issues.front().c_str());
+        ImGui::TextColored(kYellow, "The player YAML is not valid yet: %s",
+                           yaml.issues.empty() ? "see the Archipelago options." : yaml.issues.front().c_str());
         ImGui::PopTextWrapPos();
     }
 
     ButtonOptions join = ButtonOptions().Size(Sizes::Inline).Color(THEME_COLOR);
     join.disabled = active || !choice.ready || !yaml.ok;
     join.disabledTooltip = active ? "You are already in a lobby."
-                                  : (!choice.ready ? choice.missing.c_str() : "Fix the player YAML on the Options page.");
+                                  : (!choice.ready ? choice.missing.c_str()
+                                                   : "Fix the player YAML in the Archipelago options.");
+    join.tooltip = "Safe to close SoH after joining: joining again resumes this seat.";
     if (Button("Join lobby##ApLobbyJoin", join)) {
         Join(choice);
     }
@@ -283,28 +294,39 @@ void DrawLobbyPanel() {
             sLog.Add(LogMark::Ok, "Left the lobby. The Archipelago connection to the room stays open.");
         }
     }
-    if (LobbyMode::HasRoom()) {
-        ImGui::SameLine();
-        if (Button("Disconnect room##ApLobbyDisconnectRoom",
-                   ButtonOptions().Size(Sizes::Inline).Color(Colors::Red))) {
-            LobbyMode::DisconnectRoom();
-            sLog.Add(LogMark::Ok, "Disconnected from the room.");
-        }
+}
+
+void DrawLobbySession() {
+    Sync();
+    const LobbyView& view = sView;
+
+    DrawSteps(view);
+    if (view.phase == LobbyPhase::Started) {
+        DrawRoomSummary(view);
     }
-    ImGui::SameLine();
-    if (Button("Edit options##ApLobbyEditOptions", ButtonOptions().Size(Sizes::Inline).Color(THEME_COLOR))) {
-        CVarSetString(CVAR_SETTING("Menu.ArchipeliaSidebarSection"), "Options");
+    DrawStatusHeader(view);
+    const std::string error = LobbyMode::LastError();
+    if (!error.empty() && view.phase != LobbyPhase::Failed && view.phase != LobbyPhase::Started) {
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextColored(kRed, "%s", error.c_str());
+        ImGui::PopTextWrapPos();
     }
 
     if (view.phase == LobbyPhase::Started || (view.phase == LobbyPhase::Idle && LobbyMode::HasRoom())) {
         Spacer(4.0f);
         DrawRoomConnection(); // after Leave lobby the room can still be connected
+        if (LobbyMode::HasRoom()) {
+            if (Button("Disconnect room##ApLobbyDisconnectRoom",
+                       ButtonOptions().Size(Sizes::Inline).Color(Colors::Red))) {
+                LobbyMode::DisconnectRoom();
+                sLog.Add(LogMark::Ok, "Disconnected from the room.");
+            }
+        }
         DrawSeedBanner();
     }
-    Spacer(4.0f);
     DrawLog();
-    Spacer(2.0f);
-    ImGui::TextDisabled("Safe to close SoH. Joining again resumes this seat.");
+    Spacer(4.0f);
+    DrawWindowButtons();
 }
 
 } // namespace Archipelia

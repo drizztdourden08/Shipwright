@@ -4,12 +4,15 @@
 
 namespace Archipelia {
 
-// Archipelia: the page of the Archipelia tab in lobby mode. A step strip (Options, Join, Host approval, Ready, Room)
-// that follows the lobby phase, the status header, the fields (server, lobby code, display name, slot name), the Join,
-// Leave lobby and Edit options buttons, and a progress log. Joining sends the player YAML of the current Options page.
-// When the host starts the room, LobbyMode hands it to the Archipelago client and the panel shows that connection.
-// Meant to be called from a WIDGET_CUSTOM function every frame.
-void DrawLobbyPanel();
+// Archipelia lobby mode of the Archipelia page, in the two columns it is drawn in. Both are meant to be called from a
+// WIDGET_CUSTOM function every frame; the Connect part first (it reads the lobby state for the frame).
+// Column "Connect": the connection fields (DrawLobbyConnect), then Join lobby and Leave lobby. Joining sends the player
+// YAML of the Archipelago options column.
+void DrawLobbyJoin();
+// Column "Session": the step strip, the status header, the Room block once the host started the room, the Archipelago
+// connection to that room (Disconnect room), the seed step, the progress log and the Hints / Console / Status overlay
+// buttons. When the host starts the room, LobbyMode hands it to the Archipelago client and this shows that connection.
+void DrawLobbySession();
 
 } // namespace Archipelia
 

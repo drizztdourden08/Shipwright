@@ -13,6 +13,7 @@
 #include "soh/Network/Archipelia/Gui/ApConsoleWindow.h"
 #include "soh/Network/Archipelia/Gui/ApHintWindow.h"
 #include "soh/Network/Archipelia/Gui/ApStatusOverlay.h"
+#include "soh/Network/Archipelia/Gui/LobbyConnectPanel.h"
 #include "soh/Network/Archipelia/Options/ApCVars.h"
 #include "soh/SohGui/SohGui.hpp"
 #include "soh/SohGui/UIWidgets.hpp"
@@ -48,7 +49,7 @@ void Follow(FieldState& field, const std::string& stored) {
 bool DrawField(const char* label, const char* id, FieldState& field, bool secret, bool disabled, const char* hint) {
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(label);
-    InputOptions options = InputOptions().Color(THEME_COLOR).Size(ImVec2(ImGui::GetFontSize() * 20.0f, 0));
+    InputOptions options = InputOptions().Color(THEME_COLOR).Size(ImVec2(FitWidth(20.0f), 0));
     options.disabled = disabled;
     options.secret = secret;
     options.placeholder = hint;
@@ -72,7 +73,6 @@ void DrawStatusLine(ArchipeliaService& service) {
         case Status::Connected:
             if (client.IsSnapshotReady()) {
                 ImGui::TextColored(kGreen, "connected");
-                ImGui::SameLine();
                 ImGui::TextDisabled("as %s (team %d, slot %d)", client.GetSnapshot().slotName.c_str(), client.GetTeam(),
                                     client.GetSlot());
             } else {
@@ -108,36 +108,30 @@ void DrawBoundLine() {
     }
 }
 
-// Connect or Disconnect, then the window toggles, all on one row.
-void DrawActionRow(ArchipeliaService& service, bool active, bool canConnect) {
-    if (active) {
-        if (Button("Disconnect##ApDisconnect", ButtonOptions().Size(Sizes::Inline).Color(Colors::Red))) {
-            service.Disconnect();
-        }
-    } else {
-        ButtonOptions connect = ButtonOptions().Size(Sizes::Inline).Color(THEME_COLOR);
-        connect.disabled = !canConnect;
-        connect.disabledTooltip = "Enter an address and a slot name first.";
-        if (Button("Connect##ApConnect", connect)) {
-            service.Connect();
-        }
-    }
+} // namespace
+
+// The Hints, Console and Status overlay toggles on one row (the first one starts the row, the others follow it).
+void DrawWindowButtons() {
     const WindowButtonOptions options = WindowButtonOptions().Color(THEME_COLOR);
+    bool first = true;
     if (auto window = GetApHintWindow()) {
-        ImGui::SameLine();
         WindowButton("Hints##ApHintsButton", CVAR_AP_WINDOW_HINTS, window, options);
+        first = false;
     }
     if (auto window = GetApConsoleWindow()) {
-        ImGui::SameLine();
+        if (!first) {
+            ImGui::SameLine();
+        }
         WindowButton("Console##ApConsoleButton", CVAR_AP_WINDOW_CONSOLE, window, options);
+        first = false;
     }
     if (auto window = GetApStatusOverlay()) {
-        ImGui::SameLine();
+        if (!first) {
+            ImGui::SameLine();
+        }
         WindowButton("Status overlay##ApStatusButton", CVAR_AP_WINDOW_STATUS, window, options);
     }
 }
-
-} // namespace
 
 // The seed step of the human flow: "Prepare seed", then File Select. A ready snapshot is turned into a seed by hand;
 // the prepared seed stays usable on File Select (ApFileSelect.cpp) while the player creates a Randomizer file.
@@ -183,7 +177,8 @@ void DrawSeedBanner() {
     }
 }
 
-void DrawServerPanel() {
+// Column "Connect" in server mode: address, name and password, then Connect or Disconnect.
+void DrawServerConnect() {
     ArchipeliaService& service = ArchipeliaService::GetInstance();
     const Status status = service.GetStatus();
     const bool active = status == Status::Connecting || status == Status::Connected;
@@ -192,28 +187,44 @@ void DrawServerPanel() {
     static FieldState sSlot;
     static FieldState sPassword;
 
-    // The slot name is the Options page CVar (the YAML name); the service reads and writes that one.
+    // The name is the player YAML name (the Options CVar); the service reads and writes that one.
     Follow(sAddress, service.GetAddress());
     Follow(sSlot, service.GetSlotName());
     Follow(sPassword, service.GetPassword());
 
-    DrawStatusLine(service);
-    Spacer(4.0f);
     if (DrawField("Address", "##ApAddress", sAddress, false, active, AP_DEFAULT_SERVER_ADDRESS)) {
         service.SetAddress(sAddress.text);
     }
-    if (DrawField("Slot name", "##ApSlotName", sSlot, false, active, "Player name in the room")) {
+    if (DrawField("Name", "##ApSlotName", sSlot, false, active, "Player name in the room")) {
         service.SetSlotName(sSlot.text);
     }
     if (DrawField("Password", "##ApPassword", sPassword, true, active, "Leave empty if the room has none")) {
         service.SetPassword(sPassword.text);
     }
 
-    Spacer(2.0f);
+    Spacer(4.0f);
+    if (active) {
+        if (Button("Disconnect##ApDisconnect", ButtonOptions().Size(Sizes::Inline).Color(Colors::Red))) {
+            service.Disconnect();
+        }
+    } else {
+        ButtonOptions connect = ButtonOptions().Size(Sizes::Inline).Color(THEME_COLOR);
+        connect.disabled = sAddress.text.empty() || sSlot.text.empty();
+        connect.disabledTooltip = "Enter an address and a name first.";
+        if (Button("Connect##ApConnect", connect)) {
+            service.Connect();
+        }
+    }
+}
+
+// Column "Session" in server mode: the connection state, the save file it is bound to, the seed step and the client
+// toggles.
+void DrawServerSession() {
+    DrawStatusLine(ArchipeliaService::GetInstance());
     DrawBoundLine();
     DrawSeedBanner();
     Spacer(4.0f);
-    DrawActionRow(service, active, !sAddress.text.empty() && !sSlot.text.empty());
+    DrawWindowButtons();
 
     ImGui::Separator();
     if (CVarCheckbox("Death Link##ApDeathLink", CVAR_AP_DEATH_LINK,

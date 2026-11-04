@@ -68,7 +68,7 @@ void DrawField(const char* label, const char* id, FieldState& field, const char*
                const char* hint) {
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(label);
-    InputOptions options = InputOptions().Color(THEME_COLOR).Size(ImVec2(ImGui::GetFontSize() * widthChars, 0));
+    InputOptions options = InputOptions().Color(THEME_COLOR).Size(ImVec2(FitWidth(widthChars), 0));
     options.placeholder = hint;
     if (InputString(id, &field.text, options)) {
         field.synced = field.text;
@@ -94,15 +94,6 @@ void SplitAddress(const std::string& address, std::string* host, std::string* po
 
 std::string JoinAddress(const std::string& host, const std::string& port) {
     return host.empty() ? std::string() : (port.empty() ? host : host + ":" + port);
-}
-
-// ---- Segmented choice -------------------------------------------------------------------------------------------
-
-bool Segment(const char* label, bool selected, bool disabled, const char* disabledTip) {
-    ButtonOptions options = ButtonOptions().Size(Sizes::Inline).Color(selected ? THEME_COLOR : Colors::Gray);
-    options.disabled = disabled;
-    options.disabledTooltip = disabledTip;
-    return Button(label, options) && !selected;
 }
 
 // ---- Auto: the lobbies around -----------------------------------------------------------------------------------
@@ -216,11 +207,9 @@ void DrawAutoList(int location) {
         }
         browser.RefreshNow();
     }
-    ImGui::SameLine();
     if (browser.Loading()) {
+        ImGui::SameLine();
         ImGui::TextColored(kYellow, "Refreshing...");
-    } else {
-        ImGui::TextDisabled("Refreshes by itself every few seconds.");
     }
 
     const std::string scanError = location == kLan ? discovery.Error() : std::string();
@@ -234,8 +223,8 @@ void DrawAutoList(int location) {
     FollowPick(listings);
     if (listings.empty() && scanError.empty()) {
         ImGui::PushTextWrapPos(0.0f);
-        ImGui::TextDisabled("No Archipelia server heard on this network yet. Make sure the host's server runs on the "
-                            "same network, or switch to Manual and type its address.");
+        ImGui::TextDisabled("No Archipelia server heard on this network yet. Check the host's server runs here, or "
+                            "use Manual.");
         ImGui::PopTextWrapPos();
     }
     for (const ServerListing& listing : listings) {
@@ -260,11 +249,15 @@ void DrawManual(int location, FieldState& code, ManualFields& manual) {
     bool changed = false;
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted("Address");
-    InputOptions hostOptions = InputOptions().Color(THEME_COLOR).Size(ImVec2(ImGui::GetFontSize() * 14.0f, 0));
+    // Host and port share one row, together no wider than the column.
+    const float portWidth = FitWidth(6.0f);
+    const float hostWidth =
+        std::max(ImGui::GetFontSize() * 4.0f, FitWidth(20.0f) - portWidth - ImGui::GetStyle().ItemSpacing.x);
+    InputOptions hostOptions = InputOptions().Color(THEME_COLOR).Size(ImVec2(hostWidth, 0));
     hostOptions.placeholder = local ? "localhost" : "Host or IP address";
     changed |= InputString("##ApLobbyHost", &manual.host, hostOptions);
     ImGui::SameLine();
-    InputOptions portOptions = InputOptions().Color(THEME_COLOR).Size(ImVec2(ImGui::GetFontSize() * 6.0f, 0));
+    InputOptions portOptions = InputOptions().Color(THEME_COLOR).Size(ImVec2(portWidth, 0));
     portOptions.placeholder = "38290";
     changed |= InputString("##ApLobbyPort", &manual.port, portOptions);
     if (changed) {
@@ -327,7 +320,7 @@ void DrawSeatSelect(const LobbyCheck& check, std::string* seat) {
     }
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted("Seat");
-    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
+    ImGui::SetNextItemWidth(FitWidth(14.0f));
     if (ImGui::BeginCombo("##ApLobbySeat", seat->empty() ? "Any free seat" : seat->c_str())) {
         if (ImGui::Selectable("Any free seat", seat->empty())) {
             seat->clear();
@@ -342,6 +335,13 @@ void DrawSeatSelect(const LobbyCheck& check, std::string* seat) {
 }
 
 } // namespace
+
+bool SegmentButton(const char* label, bool selected, bool disabled, const char* disabledTip) {
+    ButtonOptions options = ButtonOptions().Size(Sizes::Inline).Color(selected ? THEME_COLOR : Colors::Gray);
+    options.disabled = disabled;
+    options.disabledTooltip = disabledTip;
+    return Button(label, options) && !selected;
+}
 
 LobbyChoice DrawLobbyConnect(bool active) {
     static FieldState sCode;
@@ -373,7 +373,7 @@ LobbyChoice DrawLobbyConnect(bool active) {
                 ImGui::SameLine();
             }
             const std::string label = std::string(kLocations[i]) + "##ApLobbyLocation" + std::to_string(i);
-            if (Segment(label.c_str(), location == i, false, "")) {
+            if (SegmentButton(label.c_str(), location == i, false, "")) {
                 CVarSetInteger(CVAR_LOBBY_LOCATION, i);
                 Save();
                 location = i;
@@ -387,13 +387,13 @@ LobbyChoice DrawLobbyConnect(bool active) {
         ImGui::AlignTextToFramePadding();
         ImGui::TextUnformatted("Connection");
         ImGui::SameLine();
-        if (Segment("Auto##ApLobbyModeAuto", mode == kAuto, location == kRemote,
-                    "A server on the internet is not found by itself: use Manual.")) {
+        if (SegmentButton("Auto##ApLobbyModeAuto", mode == kAuto, location == kRemote,
+                          "A server on the internet is not found by itself: use Manual.")) {
             CVarSetInteger(CVAR_LOBBY_CONNECT_MODE, kAuto);
             Save();
         }
         ImGui::SameLine();
-        if (Segment("Manual##ApLobbyModeManual", mode == kManual, false, "")) {
+        if (SegmentButton("Manual##ApLobbyModeManual", mode == kManual, false, "")) {
             CVarSetInteger(CVAR_LOBBY_CONNECT_MODE, kManual);
             Save();
         }

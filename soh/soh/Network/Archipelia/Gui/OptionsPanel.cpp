@@ -35,8 +35,8 @@ static void SetStatus(const std::string& message, bool isError) {
     sStatusIsError = isError;
 }
 
-static bool ToolbarButton(const char* label) {
-    return Button(label, ButtonOptions().Size(Sizes::Inline).Color(THEME_COLOR));
+static bool ToolbarButton(const char* label, const char* tooltip = "") {
+    return Button(label, ButtonOptions().Size(Sizes::Inline).Color(THEME_COLOR).Tooltip(tooltip));
 }
 
 // The options are what the lobby or the room was made from, so they stay as they are while one is going.
@@ -55,32 +55,16 @@ static void DrawLockedBanner() {
     ImGui::GetWindowDrawList()->AddRectFilled(start, ImVec2(start.x + width, start.y + ImGui::GetFrameHeight()),
                                               IM_COL32(150, 110, 0, 70), 4.0f);
     ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(kYellow, " Options are locked while you are in a lobby/room.");
-    ImGui::SameLine();
-    ImGui::TextDisabled("Leave the lobby or disconnect to edit them.");
+    ImGui::TextColored(kYellow, " Locked while you are in a lobby/room.");
     ImGui::Spacing();
 }
 
-static void DrawSlotName() {
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Slot name");
-    ImGui::SameLine();
-    CVarInputString("##ArchipeliaSlotName", CVAR_ARCHIPELIA_SLOT_NAME,
-                    InputOptions()
-                        .Color(THEME_COLOR)
-                        .DefaultValue(CVAR_ARCHIPELIA_SLOT_NAME_DEFAULT)
-                        .Size(ImVec2(ImGui::GetFontSize() * 14, 0))
-                        .Tooltip("The name of your slot in the multiworld (1 to 16 characters).")
-                        .LabelPosition(LabelPositions::None));
-}
-
-// The game options are not drawn again here: the Randomizer tab is where they live. This line says so and jumps there
+// The game options are not drawn again here: the Randomizer tab is where they live. The button says so and jumps there
 // (the same CVars SohGui::ShowRandomizerSettingsMenu sets; the menu is already open, so nothing else is needed).
+// The player name lives in the Connect column (the same CVar).
 static void DrawRandomizerLink() {
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Game options come from the Randomizer tab.");
-    ImGui::SameLine();
-    if (ToolbarButton("Open Randomizer tab")) {
+    if (ToolbarButton("Open Randomizer tab",
+                      "The game options come from the Randomizer tab; the YAML takes them from there.")) {
         CVarSetString(CVAR_SETTING("Menu.ActiveHeader"), "Randomizer");
         CVarSetString(CVAR_SETTING("Menu.RandomizerSidebarSection"), "General");
     }
@@ -90,7 +74,6 @@ static void DrawRandomizerLink() {
 static void DrawIgnoredSettings(OptionsState& state) {
     const std::vector<std::string>& ignored = state.IgnoredSettings();
     if (ignored.empty()) {
-        ImGui::TextDisabled("Every Randomizer setting you changed is part of the YAML.");
         return;
     }
     std::string line;
@@ -101,8 +84,7 @@ static void DrawIgnoredSettings(OptionsState& state) {
         line += " and " + std::to_string(ignored.size() - kIgnoredShown) + " more";
     }
     ImGui::PushStyleColor(ImGuiCol_Text, kYellow);
-    ImGui::TextWrapped("Not used by Archipelago (the apworld has no such option, so the YAML leaves them out): %s",
-                       line.c_str());
+    ImGui::TextWrapped("Left out of the YAML (no apworld option): %s", line.c_str());
     ImGui::PopStyleColor();
     if (ImGui::IsItemHovered()) {
         std::string all;
@@ -116,18 +98,13 @@ static void DrawIgnoredSettings(OptionsState& state) {
 // The rows nothing in the Randomizer tab feeds: item pool, ice traps, price ranges, Kakariko gate, enable all tricks...
 static void DrawArchipelagoRows(OptionsState& state, bool locked) {
     const std::vector<std::string>& keys = state.ArchipelagoOnlyKeys();
-    ImGui::AlignTextToFramePadding();
-    ImGui::Text("Archipelago options (%zu)", keys.size());
-    ImGui::SameLine();
-    ImGui::TextDisabled("these have no Randomizer tab counterpart");
-    ImGui::SameLine();
     ImGui::BeginDisabled(locked);
-    if (ToolbarButton("Reset")) {
+    if (ToolbarButton("Reset", "Puts the options below back to their defaults. They have no Randomizer tab "
+                               "counterpart.")) {
         state.ResetAll();
         SetStatus("The Archipelago options are back to their defaults.", false);
     }
     ImGui::EndDisabled();
-    ImGui::Indent();
     ImGui::BeginDisabled(locked);
     for (const std::string& key : keys) {
         const OptionDef* def = state.Schema().Find(key);
@@ -139,34 +116,30 @@ static void DrawArchipelagoRows(OptionsState& state, bool locked) {
         ImGui::EndDisabled();
     }
     ImGui::EndDisabled();
-    ImGui::Unindent();
 }
 
 static void DrawYamlToolbar(OptionsState& state) {
     const std::string defaultPath = Ship::Context::GetPathRelativeToAppDirectory("archipelia/player.yaml");
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("YAML file");
-    ImGui::SameLine();
+    ImGui::SeparatorText("YAML");
     CVarInputString("##ArchipeliaYamlPath", CVAR_ARCHIPELIA_YAML_PATH,
                     InputOptions()
                         .Color(THEME_COLOR)
                         .DefaultValue(defaultPath)
-                        .Size(ImVec2(ImGui::GetFontSize() * 30, 0))
-                        .Tooltip("The file used by Import YAML and Export YAML. Export creates its folder.")
+                        .Tooltip("The file used by Import and Export. Export creates its folder.")
                         .LabelPosition(LabelPositions::None));
-    if (ToolbarButton("Import YAML")) {
+    if (ToolbarButton("Import", "Reads the options from the YAML file above.")) {
         std::string message;
         const bool ok = state.ImportYamlFile(CVarGetString(CVAR_ARCHIPELIA_YAML_PATH, ""), message);
         SetStatus(message, !ok);
     }
     ImGui::SameLine();
-    if (ToolbarButton("Export YAML")) {
+    if (ToolbarButton("Export", "Writes the YAML to the file above.")) {
         std::string message;
         const bool ok = state.ExportYamlFile(CVarGetString(CVAR_ARCHIPELIA_YAML_PATH, ""), message);
         SetStatus(message, !ok);
     }
     ImGui::SameLine();
-    if (ToolbarButton("Copy YAML")) {
+    if (ToolbarButton("Copy", "Copies the YAML to the clipboard.")) {
         std::string text;
         std::string message;
         if (state.ExportYamlText(text, message)) {
@@ -177,7 +150,7 @@ static void DrawYamlToolbar(OptionsState& state) {
         }
     }
     ImGui::SameLine();
-    if (ToolbarButton("Paste YAML")) {
+    if (ToolbarButton("Paste", "Reads the options from the YAML on the clipboard.")) {
         const char* clip = ImGui::GetClipboardText();
         std::string message;
         const bool ok = state.ImportYamlText(clip == nullptr ? "" : clip, message);
@@ -199,6 +172,9 @@ static void DrawPreview(OptionsState& state) {
     PushStyleHeader(THEME_COLOR);
     const bool open = ImGui::CollapsingHeader("YAML preview###ArchipeliaYamlPreviewHeader");
     PopStyleHeader();
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("Live: this is what Join sends.");
+    }
     if (!open) {
         return;
     }
@@ -208,7 +184,6 @@ static void DrawPreview(OptionsState& state) {
     if (text != shown) {
         text = shown;
     }
-    ImGui::TextDisabled("live, this is what Join sends");
     InputMultiline("##ArchipeliaYamlPreview", text, ImVec2(-1, ImGui::GetTextLineHeightWithSpacing() * 20.0f), true,
                    true);
 }
@@ -233,9 +208,6 @@ void DrawArchipelagoOptions() {
     if (locked) {
         DrawLockedBanner();
     }
-    ImGui::BeginDisabled(locked);
-    DrawSlotName();
-    ImGui::EndDisabled();
     DrawRandomizerLink();
     DrawIgnoredSettings(state);
     ImGui::Spacing();

@@ -27,7 +27,7 @@ class Menu : public GuiWindow {
     UIWidgets::Colors GetMenuThemeColor();
 
     void MenuDrawItem(WidgetInfo& widget, UIWidgets::Colors menuThemeIndex);
-    void AddMenuEntry(std::string entryName, const char* entryCvar);
+    void AddMenuEntry(std::string entryName, const char* entryCvar, bool hideSidebar = false); // Archipelia
     void AddSearchWidget(SearchWidget widget);
     std::unordered_map<uint32_t, disabledInfo>& GetDisabledMap();
 
