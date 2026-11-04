@@ -12,7 +12,7 @@
 #include "soh/Network/Archipelia/Archipelago/ApClient.h"
 #include "soh/Network/Archipelia/ArchipeliaService.h"
 #include "soh/Network/Archipelia/Gui/ApServerPanel.h"
-#include "soh/Network/Archipelia/Gui/LobbyDiscoveryPanel.h"
+#include "soh/Network/Archipelia/Gui/LobbyConnectPanel.h"
 #include "soh/Network/Archipelia/Gui/LobbyProgressLog.h"
 #include "soh/Network/Archipelia/Gui/LobbySummary.h"
 #include "soh/Network/Archipelia/Gui/OptionsState.h"
@@ -36,36 +36,6 @@ namespace {
 const ImVec4 kGreen(0.30f, 0.90f, 0.35f, 1.0f);
 const ImVec4 kYellow(0.95f, 0.85f, 0.30f, 1.0f);
 const ImVec4 kRed(0.95f, 0.30f, 0.30f, 1.0f);
-
-// A text box that follows its CVar-backed value unless it is being typed in (same idea as the Server panel).
-struct FieldState {
-    std::string text;
-    std::string synced;
-};
-
-void Follow(FieldState& field, const char* cvar, const char* fallback = "") {
-    const char* stored = CVarGetString(cvar, fallback);
-    const std::string value = stored == nullptr ? std::string() : stored;
-    if (field.synced != value && !ImGui::IsAnyItemActive()) {
-        field.text = value;
-        field.synced = value;
-    }
-}
-
-// "label above, box below". Stores the text in `cvar` when it changed.
-void DrawField(const char* label, const char* id, FieldState& field, const char* cvar, bool disabled,
-               const char* hint) {
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted(label);
-    InputOptions options = InputOptions().Color(THEME_COLOR).Size(ImVec2(ImGui::GetFontSize() * 20.0f, 0));
-    options.disabled = disabled;
-    options.placeholder = hint;
-    if (InputString(id, &field.text, options)) {
-        field.synced = field.text;
-        CVarSetString(cvar, field.text.c_str());
-        Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
-    }
-}
 
 // ---- Progress log (LobbyProgressLog.h) --------------------------------------------------------------------------
 
@@ -223,7 +193,7 @@ void DrawLog() {
     ImGui::EndChild();
 }
 
-void Join(const std::string& address, const std::string& code, const std::string& display) {
+void Join(const LobbyChoice& choice) {
     OptionsState& options = OptionsState::Instance();
     const PlayerYamlResult& yaml = options.Preview();
     sLog.Clear();
@@ -231,10 +201,16 @@ void Join(const std::string& address, const std::string& code, const std::string
         sLog.Add(LogMark::Fail, "The player YAML is not valid. Fix it on the Options page.");
         return;
     }
-    if (LobbyMode::HasSavedSeat(address, code)) {
+    if (LobbyMode::HasSavedSeat(choice.address, choice.lobby)) {
         sLog.Add(LogMark::Ok, "Resuming your saved seat in this lobby");
     }
-    if (!LobbyMode::Start(address, code, options.SlotName(), yaml.text, display)) {
+    LobbyMode::JoinRequest request;
+    request.address = choice.address;
+    request.lobby = choice.lobby;
+    request.slot = options.SlotName();
+    request.yaml = yaml.text;
+    request.seat = choice.seat; // the display name is the slot name
+    if (!LobbyMode::Start(request)) {
         sLog.Add(LogMark::Fail, LobbyMode::LastError());
         return;
     }
@@ -258,15 +234,6 @@ void DrawLobbyPanel() {
     }
     const bool active = IsActive(view.phase) || sStarting;
 
-    static FieldState sAddress;
-    static FieldState sCode;
-    static FieldState sDisplay;
-    static FieldState sSlot;
-    Follow(sAddress, CVAR_LOBBY_ADDRESS);
-    Follow(sCode, CVAR_LOBBY_CODE);
-    Follow(sDisplay, CVAR_LOBBY_DISPLAY_NAME);
-    Follow(sSlot, CVAR_ARCHIPELIA_SLOT_NAME, CVAR_ARCHIPELIA_SLOT_NAME_DEFAULT);
-
     DrawSteps(view);
     if (view.phase == LobbyPhase::Started) {
         DrawRoomSummary(view);
@@ -280,24 +247,9 @@ void DrawLobbyPanel() {
     }
     ImGui::Separator();
 
-    if (active) {
-        // The session runs with these values; they are shown, not edited.
-        DrawSessionValues(sAddress.text, sCode.text, sDisplay.text, sSlot.text);
-    } else {
-        DrawField("Server", "##ApLobbyAddress", sAddress, CVAR_LOBBY_ADDRESS, false, "host:38290 (port is optional)");
-        std::string found;
-        if (DrawLobbyDiscovery(false, &found)) { // "Use" on a server heard on the network: fills the Server field
-            sAddress.text = found;
-            sAddress.synced = found;
-            CVarSetString(CVAR_LOBBY_ADDRESS, found.c_str());
-            Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
-        }
-        DrawField("Lobby code", "##ApLobbyCode", sCode, CVAR_LOBBY_CODE, false, "K7QM-4XT2");
-        DrawField("Display name", "##ApLobbyDisplay", sDisplay, CVAR_LOBBY_DISPLAY_NAME, false,
-                  "Shown to the other members (empty = slot name)");
-        DrawField("Slot name", "##ApLobbySlot", sSlot, CVAR_ARCHIPELIA_SLOT_NAME, false,
-                  "Your slot in the multiworld (shared with the Options page)");
-    }
+    // The connection hierarchy (Lobby on, Connection, list or address and code, lobby, seat, name). While a session
+    // runs it shows the values read-only.
+    const LobbyChoice choice = DrawLobbyConnect(active);
     Spacer(4.0f);
 
     const PlayerYamlResult& yaml = options.Preview();
@@ -309,14 +261,15 @@ void DrawLobbyPanel() {
     }
 
     ButtonOptions join = ButtonOptions().Size(Sizes::Inline).Color(THEME_COLOR);
-    join.disabled = active || sAddress.text.empty() || sCode.text.empty() || sSlot.text.empty() || !yaml.ok;
-    join.disabledTooltip = active ? "You are already in a lobby." : "Enter a server, a lobby code and a valid slot.";
+    join.disabled = active || !choice.ready || !yaml.ok;
+    join.disabledTooltip = active ? "You are already in a lobby."
+                                  : (!choice.ready ? choice.missing.c_str() : "Fix the player YAML on the Options page.");
     if (Button("Join lobby##ApLobbyJoin", join)) {
-        Join(sAddress.text, sCode.text, sDisplay.text);
+        Join(choice);
     }
     ImGui::SameLine();
     ButtonOptions leave = ButtonOptions().Size(Sizes::Inline).Color(Colors::Red);
-    const bool hasSeat = LobbyMode::HasSavedSeat(sAddress.text, sCode.text);
+    const bool hasSeat = LobbyMode::HasSavedSeat(choice.address, choice.lobby);
     leave.disabled = view.phase == LobbyPhase::Idle && !hasSeat && !sStarting;
     leave.disabledTooltip = "You are not in a lobby.";
     leave.tooltip = "Leaves the lobby. A room that already started keeps its Archipelago connection: use Disconnect "

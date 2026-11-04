@@ -98,6 +98,18 @@ bool BeaconCompatible(const Beacon& beacon) {
     return beacon.protocol == kProtocolVersion;
 }
 
+int HostRank(const std::string& host) {
+    if (host == "::1" || host.rfind("127.", 0) == 0) {
+        return 0;
+    }
+    std::string lower = host;
+    std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (lower.rfind("169.254.", 0) == 0 || lower.rfind("fe80:", 0) == 0) {
+        return 1;
+    }
+    return 2;
+}
+
 std::string BeaconAddress(const std::string& host, int port) {
     const bool v6 = host.find(':') != std::string::npos;
     return (v6 ? "[" + host + "]" : host) + ":" + std::to_string(port);

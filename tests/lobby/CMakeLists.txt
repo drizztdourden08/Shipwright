@@ -5,7 +5,7 @@
 #   ctest --test-dir build/lobby --output-on-failure
 #   (or run build/lobby/lobby_session_test <X:/archipelia/packages/lobby-protocol/fixtures> directly)
 #
-# Needs nlohmann_json and a C++20 compiler. Links only the pure lobby files (messages, parser, session): no OpenSSL,
+# Needs nlohmann_json and a C++20 compiler. Links only the pure lobby files (beacon record, messages, parser, session): no OpenSSL,
 # websocketpp, asio or game code.
 cmake_minimum_required(VERSION 3.20)
 project(archipelia_lobby_session_test CXX)
@@ -23,6 +23,7 @@ set(LOBBY_DIR "${SOH_PROJECT_DIR}/soh/Network/Archipelia/Lobby")
 
 add_executable(lobby_session_test
   lobby_session_test.cpp
+  "${LOBBY_DIR}/LobbyBeacon.cpp"
   "${LOBBY_DIR}/LobbyMessages.cpp"
   "${LOBBY_DIR}/LobbyParse.cpp"
   "${LOBBY_DIR}/LobbySession.cpp"

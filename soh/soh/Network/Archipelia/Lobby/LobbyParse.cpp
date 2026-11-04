@@ -123,6 +123,10 @@ Limits ReadLimits(const json& o) {
 // One reader per server message type
 // ---------------------------------------------------------------------------------------------------------------------
 
+OpenSeats ReadOpenSeats(const json& o, const std::string& where) {
+    return OpenSeats{ static_cast<int>(Int(o, "total", where)), static_cast<int>(Int(o, "free", where)) };
+}
+
 InfoReply ReadInfoReply(const json& j) {
     const json& lobby = Req(j, "lobby", "");
     InfoReply m;
@@ -132,6 +136,14 @@ InfoReply ReadInfoReply(const json& j) {
     m.joinable = Bool(lobby, "joinable", "lobby");
     m.admission = Str(lobby, "admission", "lobby");
     m.allowUnlisted = Bool(lobby, "allowUnlisted", "lobby");
+    if (lobby.contains("seats") && lobby.at("seats").is_array()) {
+        for (const json& seat : lobby.at("seats")) {
+            m.seats.push_back({ Str(seat, "name", "lobby.seats"), Bool(seat, "free", "lobby.seats") });
+        }
+    }
+    if (lobby.contains("open") && lobby.at("open").is_object()) {
+        m.open = ReadOpenSeats(lobby.at("open"), "lobby.open");
+    }
     m.limits = ReadLimits(j);
     return m;
 }
@@ -251,6 +263,32 @@ RoomStatusMsg ReadRoomStatus(const json& j) {
     return RoomStatusMsg{ state == "hosting", OptStr(j, "address") };
 }
 
+BrowseReply ReadBrowseReply(const json& j) {
+    const json& server = Req(j, "server", "");
+    BrowseReply m;
+    m.serverName = Str(server, "name", "server");
+    m.serverVersion = Str(server, "version", "server");
+    const json& lobbies = Req(j, "lobbies", "");
+    if (!lobbies.is_array()) {
+        throw BadField("lobbies");
+    }
+    for (const json& item : lobbies) {
+        BrowsedLobby lobby;
+        lobby.name = Str(item, "name", "lobbies");
+        lobby.joinToken = Str(item, "joinToken", "lobbies");
+        if (!IsJoinToken(lobby.joinToken)) {
+            throw BadField("lobbies.joinToken");
+        }
+        lobby.engineAp = Str(Req(item, "engine", "lobbies"), "ap", "lobbies.engine");
+        lobby.admission = Str(item, "admission", "lobbies");
+        lobby.allowUnlisted = Bool(item, "allowUnlisted", "lobbies");
+        lobby.joinable = Bool(item, "joinable", "lobbies");
+        lobby.seats = ReadOpenSeats(Req(item, "seats", "lobbies"), "lobbies.seats");
+        m.lobbies.push_back(std::move(lobby));
+    }
+    return m;
+}
+
 ParseOutcome Parse(const json& frame) {
     ParseOutcome out;
     if (!frame.is_object() || !frame.contains("type") || !frame.at("type").is_string()) {
@@ -317,6 +355,33 @@ const char* ToString(Admission value) {
 
 ParseOutcome ParseServerMessage(const json& frame) {
     return Parse(frame);
+}
+
+ProbeOutcome ParseProbeFrame(const std::string& text) {
+    ProbeOutcome out;
+    const json frame = json::parse(text, nullptr, false);
+    if (frame.is_discarded() || !frame.is_object() || !frame.contains("type") || !frame.at("type").is_string()) {
+        out.kind = ProbeOutcome::Kind::Invalid;
+        out.problem = "frame";
+        return out;
+    }
+    const std::string type = frame.at("type").get<std::string>();
+    try {
+        if (type == "lobby.browse.reply") {
+            out.browse = ReadBrowseReply(frame);
+            out.kind = ProbeOutcome::Kind::Browse;
+        } else if (type == "lobby.info.reply") {
+            out.info = ReadInfoReply(frame);
+            out.kind = ProbeOutcome::Kind::Info;
+        } else if (type == "error") {
+            out.error = ReadError(frame);
+            out.kind = ProbeOutcome::Kind::Error;
+        }
+    } catch (const BadField& e) {
+        out.kind = ProbeOutcome::Kind::Invalid;
+        out.problem = e.what();
+    }
+    return out;
 }
 
 ParseOutcome ParseServerMessage(const std::string& text) {

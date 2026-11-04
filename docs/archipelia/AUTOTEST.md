@@ -29,6 +29,14 @@ room) and receives an item in game, tested unattended. Two pieces make that poss
 }
 ```
 
+`lobby` takes `address` and exactly one way to name the lobby, the same two ways as the Lobby page:
+
+- `"code": "K7QM-4XT2"`: Manual, the lobby code typed in (the default of the harness).
+- `"joinToken": "<43 characters>"`: the join token a `lobby.browse` gave, joined without a code.
+- `"auto": true`: Auto. SoH browses `address` (`lobby.browse`, a short connection of its own), then joins the first lobby
+  the server calls joinable, by its join token. It fails with `no joinable lobby on <address>` when there is none, and
+  with the server's error when the server is older than lobby-protocol 1.5.0 (`browse-unsupported`).
+
 ## Result (SoH writes, atomically: temp file + rename, at least once per second)
 
 ```json

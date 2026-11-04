@@ -98,8 +98,18 @@ std::optional<std::string> NormalizeLobbyCode(const std::string& input) {
     return upper.substr(0, 4) + "-" + upper.substr(4);
 }
 
+bool IsJoinToken(const std::string& input) {
+    return input.size() == 43 && std::all_of(input.begin(), input.end(), [](char c) {
+               return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-';
+           });
+}
+
 std::string ValidateHello(const HelloData& d) {
-    if (!NormalizeLobbyCode(d.lobbyCode)) {
+    if (!d.joinToken.empty()) {
+        if (!d.lobbyCode.empty() || !IsJoinToken(d.joinToken)) {
+            return "lobby.joinToken: not a join token, or given together with a code";
+        }
+    } else if (!NormalizeLobbyCode(d.lobbyCode)) {
         return "lobby.code: not a lobby code";
     }
     if (!IsClientId(d.client.id)) {
@@ -147,9 +157,21 @@ static json ProtocolOffer() {
     return { { "name", kProtocolName }, { "versions", json::array({ kProtocolVersion }) } };
 }
 
+// The protocol's LobbyRef: { code } or { joinToken }, never both.
+static json RefJson(const LobbyRef& lobby) {
+    return lobby.ByToken() ? json{ { "joinToken", lobby.joinToken } } : json{ { "code", lobby.code } };
+}
+
+json EncodeLobbyInfo(const LobbyRef& lobby, int seq) {
+    return { { "type", "lobby.info" }, { "seq", seq }, { "protocol", ProtocolOffer() }, { "lobby", RefJson(lobby) } };
+}
+
 json EncodeLobbyInfo(const HelloData& data, int seq) {
-    return { { "type", "lobby.info" }, { "seq", seq }, { "protocol", ProtocolOffer() },
-             { "lobby", { { "code", data.lobbyCode } } } };
+    return EncodeLobbyInfo(data.Ref(), seq);
+}
+
+json EncodeLobbyBrowse(int seq) {
+    return { { "type", "lobby.browse" }, { "seq", seq }, { "protocol", ProtocolOffer() } };
 }
 
 json EncodeHello(const HelloData& d, const std::string& resumeToken, int seq) {
@@ -176,7 +198,7 @@ json EncodeHello(const HelloData& d, const std::string& resumeToken, int seq) {
                           { "yaml", { { "sha256", s.yamlSha256 }, { "size", s.yamlSize } } } });
     }
     json hello = { { "type", "hello" }, { "seq", seq }, { "protocol", ProtocolOffer() },
-                   { "lobby", { { "code", d.lobbyCode } } },
+                   { "lobby", RefJson(d.Ref()) },
                    { "resume", resumeToken.empty() ? json(nullptr) : json(resumeToken) },
                    { "client", std::move(client) }, { "player", { { "displayName", d.displayName } } },
                    { "archipelago", { { "version", d.archipelagoVersion } } }, { "capabilities", d.capabilities },

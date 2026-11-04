@@ -9,6 +9,8 @@
 #define CVAR_LOBBY_ADDRESS CVAR_SETTING("Archipelia.Lobby.Address")          // host[:port], default port 38290
 #define CVAR_LOBBY_CODE CVAR_SETTING("Archipelia.Lobby.Code")                // the lobby code, as typed
 #define CVAR_LOBBY_DISPLAY_NAME CVAR_SETTING("Archipelia.Lobby.DisplayName") // shown to the other members
+#define CVAR_LOBBY_LOCATION CVAR_SETTING("Archipelia.Lobby.Location")        // Local, LAN or Remote (an integer, LobbyLocation)
+#define CVAR_LOBBY_CONNECT_MODE CVAR_SETTING("Archipelia.Lobby.ConnectMode") // Auto or Manual (an integer, 0 = Auto)
 
 // The seat to resume after a restart: written when the lobby welcomes us, deleted on Leave or when the lobby
 // refuses the token. Strings. The token is a secret: it is stored here and sent as hello.resume to the address

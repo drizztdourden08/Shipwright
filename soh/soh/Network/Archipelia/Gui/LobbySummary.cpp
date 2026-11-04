@@ -59,13 +59,10 @@ std::string PlayersText(const ApSnapshot& snapshot) {
 
 } // namespace
 
-void DrawSessionValues(const std::string& server, const std::string& code, const std::string& displayName,
-                       const std::string& slotName) {
-    DrawRows("##ApSessionValues", { { "Server", server },
-                                    { "Lobby code", code },
-                                    { "Display name", displayName.empty() ? "same as the slot name" : displayName,
-                                      displayName.empty() },
-                                    { "Slot name", slotName } });
+void DrawSessionValues(const std::string& server, const std::string& lobby, const std::string& name) {
+    DrawRows("##ApSessionValues", { { "Server", server.empty() ? "not chosen" : server, server.empty() },
+                                    { "Lobby", lobby.empty() ? "not chosen" : lobby, lobby.empty() },
+                                    { "Name", name } });
 }
 
 void DrawRoomSummary(const Lobby::LobbyView& view) {
