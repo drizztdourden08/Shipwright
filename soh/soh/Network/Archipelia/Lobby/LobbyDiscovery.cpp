@@ -23,7 +23,8 @@ using Clock = std::chrono::steady_clock;
 
 struct Entry {
     DiscoveredServer server;
-    Clock::time_point seen;
+    Clock::time_point seen;     // the last beacon of this server, from any address
+    Clock::time_point hostSeen; // the last beacon from the address `server.host` holds
     int order = 0;
 };
 } // namespace
@@ -35,9 +36,10 @@ struct LobbyDiscovery::Impl {
     std::thread thread;
     std::array<char, kBeaconMaxBytes + 64> buffer{};
     asio::ip::udp::endpoint sender;
-    std::map<std::string, Entry> table; // host + id
+    std::map<std::string, Entry> table; // by the id of the server
     std::string error;
     bool running = false;
+    bool continuous = false;
     Clock::time_point started;
     int counter = 0;
 
@@ -76,17 +78,26 @@ struct LobbyDiscovery::Impl {
         }
         asio::error_code ignored;
         const std::string host = sender.address().to_string(ignored);
-        const std::string key = host + "/" + beacon->id;
+        // One entry per server, whatever address its beacon came from (a server on several interfaces is heard once
+        // per interface). The held address changes only for a better one or when the held one went quiet.
+        const Clock::time_point now = Clock::now();
         std::lock_guard<std::mutex> lock(mutex);
-        Entry& entry = table[key];
-        if (entry.order == 0) {
+        Entry& entry = table[beacon->id];
+        const bool fresh = entry.order == 0;
+        if (fresh) {
             entry.order = ++counter;
         }
-        entry.seen = Clock::now();
+        const bool held = !fresh && entry.server.host == host;
+        const bool better = !fresh && HostRank(host) > HostRank(entry.server.host);
+        const bool heldQuiet = !fresh && now - entry.hostSeen > std::chrono::milliseconds(2 * kBeaconIntervalMs);
+        entry.seen = now;
         entry.server.beacon = *beacon;
-        entry.server.host = host;
-        entry.server.address = BeaconAddress(host, beacon->port);
         entry.server.compatible = BeaconCompatible(*beacon);
+        if (fresh || held || better || heldQuiet) {
+            entry.server.host = host;
+            entry.server.address = BeaconAddress(host, beacon->port);
+            entry.hostSeen = now;
+        }
     }
 };
 
@@ -98,9 +109,11 @@ LobbyDiscovery& LobbyDiscovery::Instance() {
     return instance;
 }
 
-void LobbyDiscovery::Start() {
+void LobbyDiscovery::Start(bool continuous) {
     Impl& d = *mImpl;
     if (Running()) {
+        std::lock_guard<std::mutex> lock(d.mutex);
+        d.continuous = d.continuous || continuous;
         return;
     }
     d.Halt(); // a finished scan still holds its thread
@@ -109,6 +122,7 @@ void LobbyDiscovery::Start() {
         d.table.clear();
         d.error.clear();
         d.counter = 0;
+        d.continuous = continuous;
     }
     try {
         d.io = std::make_unique<asio::io_context>();
@@ -152,7 +166,7 @@ bool LobbyDiscovery::Running() {
         if (!d.running) {
             return false;
         }
-        expired = Clock::now() - d.started >= std::chrono::milliseconds(kScanMs);
+        expired = !d.continuous && Clock::now() - d.started >= std::chrono::milliseconds(kScanMs);
     }
     if (expired) {
         Stop();

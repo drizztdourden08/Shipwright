@@ -36,7 +36,9 @@ using Json = nlohmann::ordered_json;
 struct Config {
     std::string mode = "lobby"; // "lobby" | "server"
     std::string lobbyAddress;
-    std::string lobbyCode;
+    std::string lobbyCode;           // Manual: the lobby code
+    std::string lobbyJoinToken;      // or the join token of a lobby (the Auto list gives one); then no code
+    bool lobbyAuto = false;          // Auto: browse lobby.address and join the first joinable lobby on it
     std::string displayName;
     std::string serverAddress;
     std::string serverPassword;

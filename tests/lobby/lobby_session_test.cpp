@@ -18,7 +18,7 @@
 // Skipped fixtures (see SkipReason; the list is printed with the reason). They need something this client does not
 // do or does not have: it claims only `slots.yaml` and `worlds.upload` and sends only lobby.info, hello, ready, leave
 // and upload.begin/chunk. So skipped are the transcripts that
-//   - send other c2s messages (slots.set, lobby.browse, file.get, ...: capabilities this client does not claim),
+//   - send other c2s messages (slots.set, file.get, ...: capabilities this client does not claim),
 //   - are server-side checks (raw or binary frames, deliberately invalid messages),
 //   - use a file the test plan lacks (an unlisted world $U/$UY, an oversize $BIG, an undeclared $MISSING, a second
 //     YAML $Y2).
@@ -35,6 +35,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "soh/Network/Archipelia/Lobby/LobbyBeacon.h"
 #include "soh/Network/Archipelia/Lobby/LobbySession.h"
 
 using json = nlohmann::json;
@@ -46,10 +47,15 @@ namespace {
 const std::string kW(64, 'a');
 const std::string kY(64, 'b');
 const std::string kToken(43, 'T');
+const std::string kJoin(43, 'J'); // a join token, as the browse fixtures' $join stands for
 
-std::shared_ptr<const HelloData> MakePlan() {
+// A plan that joins by code, or by join token when `joinToken` is given (then there is no code), and asks for `seat`.
+std::shared_ptr<const HelloData> MakePlan(const std::string& joinToken = std::string(),
+                                          const std::string& seat = std::string()) {
     auto plan = std::make_shared<HelloData>();
-    plan->lobbyCode = "K7QM-4XT2";
+    plan->lobbyCode = joinToken.empty() ? "K7QM-4XT2" : "";
+    plan->joinToken = joinToken;
+    plan->seat = seat;
     plan->client = { "relic-of-the-past", "Relic of the Past", "0.22.0", "c44b2c1", "windows", "x64", "" };
     plan->displayName = "Link";
     plan->archipelagoVersion = "0.6.8";
@@ -73,7 +79,7 @@ json Resolve(const json& value) {
             return value;
         }
         static const std::map<std::string, json> samples = {
-            { "$W", kW },           { "$Y", kY },        { "$member", "m_2" }, { "$token", kToken },
+            { "$W", kW },           { "$Y", kY },        { "$member", "m_2" }, { "$token", kToken }, { "$join", kJoin },
             { "$any_str", "x" },    { "$any_tls", "auto" }, { "$any_int", 1 }, { "$any_num", 0.5 },
         };
         const auto found = samples.find(text);
@@ -119,7 +125,8 @@ std::vector<json> LoadLines(const fs::path& path) {
 
 // Why a transcript does not apply to a joining client; empty when it does.
 std::string SkipReason(const std::vector<json>& lines) {
-    static const char* const kOurs[] = { "lobby.info", "hello", "ready", "leave", "upload.begin", "upload.chunk" };
+    static const char* const kOurs[] = { "lobby.info", "lobby.browse", "hello", "ready", "leave", "upload.begin",
+                                         "upload.chunk" };
     for (const json& line : lines) {
         if (line.contains("raw") || line.contains("binary")) {
             return "server-side only (raw or binary frame)";
@@ -148,6 +155,7 @@ struct Pending {
     int seq = -1;
     bool resumes = false;
     bool stream = false;
+    json frame;
 };
 
 class Player {
@@ -159,8 +167,11 @@ class Player {
     LobbyPhase Phase() const { return mState.phase; }
     const LobbyState& State() const { return mState; }
     const std::vector<LobbyPhase>& PhasesAfterServerLines() const { return mPhases; }
+    const BrowseReply& LastBrowse() const { return mLastBrowse; }
+    const std::string& ProbeError() const { return mProbeError; }
 
   private:
+    void Begin(bool preflight, const std::string& storedToken = std::string());
     void Apply(Step step);
     bool PeekResume(size_t from) const;
     std::string Expect(const json& msg, size_t index);
@@ -172,6 +183,11 @@ class Player {
     std::vector<Pending> mPending;
     std::vector<LobbyPhase> mPhases;
     std::string mLastToken;
+    std::shared_ptr<const HelloData> mPlan = MakePlan();
+    bool mHaveSession = false;
+    bool mBrowsed = false; // the transcript browsed first: its seq counts the browse requests too
+    BrowseReply mLastBrowse;
+    std::string mProbeError;
 };
 
 void Player::Apply(Step step) {
@@ -185,6 +201,7 @@ void Player::Apply(Step step) {
             p.type = e.frame.value("type", "");
             p.seq = e.frame.value("seq", -1);
             p.resumes = e.frame.contains("resume") && !e.frame.at("resume").is_null();
+            p.frame = e.frame;
             mPending.push_back(p);
         } else if (e.kind == Effect::Kind::StreamUpload) {
             Pending p;
@@ -229,7 +246,9 @@ std::string Player::Expect(const json& msg, size_t index) {
     if (got.type != type) {
         return where + "expected frame " + expected + ", the session sent " + actual + Seen();
     }
-    if (msg.contains("seq") && got.seq != msg.at("seq").get<int>() && !got.stream) {
+    // After a browse on the same transcript the server counts the browse request in its seq; the session does not.
+    const bool seqCounted = !(mBrowsed && type == "hello");
+    if (seqCounted && msg.contains("seq") && got.seq != msg.at("seq").get<int>() && !got.stream) {
         return where + "expected frame " + expected + ", the session sent " + actual + Seen();
     }
     if (type == "hello") {
@@ -238,28 +257,82 @@ std::string Player::Expect(const json& msg, size_t index) {
             return where + "expected hello " + (resume.is_null() ? "without" : "with") + " resume, the session sent hello " +
                    (got.resumes ? "with" : "without") + " resume" + Seen();
         }
+        // The lobby reference: { code } or { joinToken }, never both, and the same token the transcript joins by.
+        const json lobby = Resolve(msg.at("lobby"));
+        const json& sent = got.frame.at("lobby");
+        if (lobby.contains("joinToken") ? sent != lobby : (!sent.contains("code") || sent.contains("joinToken"))) {
+            return where + "expected hello lobby " + lobby.dump() + ", the session sent " + sent.dump() + Seen();
+        }
+        if (msg.contains("seat") && got.frame.value("seat", std::string()) != msg.at("seat").get<std::string>()) {
+            return where + "expected hello seat " + msg.at("seat").dump() + ", the session sent " +
+                   got.frame.value("seat", std::string("none")) + Seen();
+        }
     }
     return {};
+}
+
+// A new session on the plan; the transcript decides whether lobby.info goes first.
+void Player::Begin(bool preflight, const std::string& storedToken) {
+    mState = NewSession(mPlan, preflight);
+    mState.token = storedToken;
+    mHaveSession = true;
+    Apply(OnConnected(mState));
 }
 
 std::string Player::Play() {
     const auto firstFrame = std::find_if(mLines.begin(), mLines.end(), [](const json& l) {
         return l.value("dir", "") == "c2s" && l.contains("msg");
     });
-    const bool preflight = firstFrame != mLines.end() && firstFrame->at("msg").value("type", "") == "lobby.info";
-    mState = NewSession(MakePlan(), preflight);
-    if (firstFrame != mLines.end() && firstFrame->at("msg").value("type", "") == "hello") {
-        const json& resume = firstFrame->at("msg").value("resume", json(nullptr));
-        if (resume.is_string() && resume.get<std::string>()[0] != '$') {
-            mState.token = resume.get<std::string>(); // a token stored by an earlier run (resume-invalid)
-        }
+    const std::string firstType = firstFrame != mLines.end() ? firstFrame->at("msg").value("type", "") : "";
+    const bool preflight = firstType == "lobby.info";
+    // A transcript that starts with lobby.browse has no session until the reply names a lobby to join by token.
+    const bool browseFirst = firstType == "lobby.browse";
+    if (firstType == "hello") {
+        // A hello that joins by a literal join token, or asks for a seat: the plan says the same.
+        const json& msg = firstFrame->at("msg");
+        const json lobby = msg.at("lobby");
+        const std::string token = lobby.value("joinToken", std::string());
+        mPlan = MakePlan(!token.empty() && token[0] != '$' ? token : std::string(), msg.value("seat", std::string()));
     }
-    Apply(OnConnected(mState));
+    if (!browseFirst) {
+        std::string stored;
+        if (firstType == "hello") {
+            const json& resume = firstFrame->at("msg").value("resume", json(nullptr));
+            if (resume.is_string() && resume.get<std::string>()[0] != '$') {
+                stored = resume.get<std::string>(); // a token stored by an earlier run (resume-invalid)
+            }
+        }
+        Begin(preflight, stored);
+    }
 
     for (size_t i = 0; i < mLines.size(); ++i) {
         const json& line = mLines[i];
         const std::string dir = line.value("dir", "");
-        if (dir == "c2s") {
+        if (dir == "c2s" && line.at("msg").value("type", "") == "lobby.browse") {
+            const json& msg = line.at("msg");
+            if (msg != EncodeLobbyBrowse(msg.value("seq", 0))) {
+                return Where(i, "c2s lobby.browse") + "differs from EncodeLobbyBrowse: " + EncodeLobbyBrowse(1).dump();
+            }
+            mBrowsed = true;
+        } else if (dir == "s2c" && (!mHaveSession || line.at("msg").value("type", "") == "lobby.browse.reply")) {
+            // A probe connection's answer: the session does not see it.
+            const ProbeOutcome out = ParseProbeFrame(Resolve(line.at("msg")).dump());
+            if (out.kind == ProbeOutcome::Kind::Error) {
+                mProbeError = out.error.code;
+            } else if (out.kind != ProbeOutcome::Kind::Browse) {
+                return Where(i, "s2c") + "is not a browse reply or an error, field " + out.problem;
+            } else {
+                mLastBrowse = out.browse;
+                const auto joinable = std::find_if(out.browse.lobbies.begin(), out.browse.lobbies.end(),
+                                                   [](const BrowsedLobby& l) { return l.joinable; });
+                if (!mHaveSession && joinable != out.browse.lobbies.end()) {
+                    mPlan = MakePlan(joinable->joinToken);
+                    Begin(false);
+                }
+            }
+        } else if (dir == "close" && !mHaveSession) {
+            continue;
+        } else if (dir == "c2s") {
             const json& msg = line.at("msg");
             if (msg.value("type", "") == "leave" && mPending.empty()) {
                 Apply(Leave(mState)); // a scripted player action: nothing in the session asks for this frame
@@ -292,7 +365,7 @@ std::string Player::Play() {
             if (reconnects) {
                 mState = std::move(dropped.state);
             } else { // a new join; a transcript that resumes after a refusal reuses the token it was given
-                mState = NewSession(MakePlan(), false);
+                mState = NewSession(mPlan, false);
                 if (PeekResume(i + 1)) {
                     mState.token = mLastToken;
                 }
@@ -317,6 +390,10 @@ const std::map<std::string, LobbyPhase> kFinalPhase = {
     { "lobby-locked", LobbyPhase::Failed },       { "lobby-closed", LobbyPhase::Failed },
     { "lobby-info-unknown-code", LobbyPhase::Failed }, { "lobby-info-rate-limit", LobbyPhase::Failed },
     { "internal-error", LobbyPhase::Idle },
+    // Join by token: the same walk as approval-join up to the uploads; a token the server does not know, or a server
+    // older than 1.5.0 that knows no joinToken, fails the join.
+    { "lobby-browse-join", LobbyPhase::Uploading },    { "lobby-browse-hidden", LobbyPhase::Failed },
+    { "join-token-old-server", LobbyPhase::Failed },   { "seat-unavailable", LobbyPhase::Failed },
 };
 
 // Phase after each server message of approval-join, up to the first reconnect.
@@ -355,6 +432,69 @@ int UnitChecks() {
     failures += Check(ParseServerMessage(std::string("{\"type\":\"from.the.future\"}")).kind == ParseOutcome::Kind::Ignored,
                       "unknown types are ignored");
     failures += Check(ParseServerMessage(std::string("not json")).kind == ParseOutcome::Kind::Invalid, "bad JSON");
+
+    // Join tokens and browsing.
+    failures += Check(IsJoinToken(kJoin), "43 URL-safe characters are a join token");
+    failures += Check(!IsJoinToken(std::string(42, 'J')) && !IsJoinToken(std::string(42, 'J') + "+") &&
+                          !IsJoinToken(std::string(42, 'J') + "="),
+                      "a join token is exactly 43 characters of A-Z a-z 0-9 - _");
+    const HelloData byToken = *MakePlan(kJoin, "Ghost");
+    failures += Check(ValidateHello(byToken).empty(), "a plan that joins by token is a valid hello");
+    HelloData both = byToken;
+    both.lobbyCode = "K7QM-4XT2";
+    failures += Check(!ValidateHello(both).empty(), "a code together with a join token is refused");
+    HelloData badToken = byToken;
+    badToken.joinToken = "short";
+    failures += Check(!ValidateHello(badToken).empty(), "a malformed join token is refused");
+    HelloData neither = byToken;
+    neither.joinToken.clear();
+    failures += Check(!ValidateHello(neither).empty(), "a plan with no code and no token is refused");
+    const json tokenHello = EncodeHello(byToken, "", 3);
+    failures += Check(tokenHello.at("lobby") == json({ { "joinToken", kJoin } }), "hello names the lobby by joinToken only");
+    failures += Check(tokenHello.value("seat", "") == "Ghost", "hello carries the wanted seat");
+    failures += Check(!EncodeHello(*MakePlan(), "", 1).contains("seat"), "hello without a wanted seat has no seat");
+    failures += Check(EncodeHello(*MakePlan(), "", 1).at("lobby") == json({ { "code", "K7QM-4XT2" } }),
+                      "hello names the lobby by code only");
+    LobbyRef ref;
+    ref.joinToken = kJoin;
+    failures += Check(EncodeLobbyInfo(ref, 2).at("lobby") == json({ { "joinToken", kJoin } }),
+                      "lobby.info probes a lobby by token");
+    failures += Check(EncodeLobbyBrowse(5) ==
+                          json({ { "type", "lobby.browse" }, { "seq", 5 },
+                                 { "protocol", { { "name", "archipelia-lobby" }, { "versions", json::array({ 1 }) } } } }),
+                      "lobby.browse has a type, a seq and the protocol offer");
+
+    // A lobby.browse.reply with a closed lobby and a lobby that holds seats; an info reply with seats and open counts.
+    const std::string reply = R"({"type":"lobby.browse.reply","protocol":{"name":"archipelia-lobby","version":1},
+      "server":{"name":"Home","version":"1.5.0"},"re":1,"lobbies":[
+      {"name":"A","joinToken":")" + kJoin + R"(","engine":{"ap":"0.6.8"},"admission":"open","allowUnlisted":true,
+       "joinable":true,"seats":{"total":4,"free":1}},
+      {"name":"B","joinToken":")" + std::string(43, 'K') + R"(","engine":{"ap":"0.6.8"},"admission":"host-approval",
+       "allowUnlisted":false,"joinable":false,"seats":{"total":2,"free":0}}]})";
+    const ProbeOutcome browsed = ParseProbeFrame(reply);
+    failures += Check(browsed.kind == ProbeOutcome::Kind::Browse && browsed.browse.lobbies.size() == 2 &&
+                          browsed.browse.serverName == "Home" && browsed.browse.lobbies[0].joinable &&
+                          !browsed.browse.lobbies[1].joinable && browsed.browse.lobbies[0].seats.free == 1,
+                      "a browse reply is read with every lobby");
+    const std::string badReply = R"({"type":"lobby.browse.reply","protocol":{"name":"archipelia-lobby","version":1},
+      "server":{"name":"Home","version":"1.5.0"},"re":1,"lobbies":[
+      {"name":"A","joinToken":"short","engine":{"ap":"0.6.8"},"admission":"open","allowUnlisted":true,
+       "joinable":true,"seats":{"total":4,"free":1}}]})";
+    const ProbeOutcome invalid = ParseProbeFrame(badReply);
+    failures += Check(invalid.kind == ProbeOutcome::Kind::Invalid && invalid.problem == "lobbies.joinToken",
+                      "a lobby with a malformed join token makes the reply invalid");
+    failures += Check(ParseProbeFrame(R"({"type":"error","code":"bad-message","message":"m","fatal":true,"re":1,"field":"type"})")
+                              .error.code == "bad-message",
+                      "a probe error is read");
+    failures += Check(ParseServerMessage(std::string(R"({"type":"lobby.browse.reply"})")).kind == ParseOutcome::Kind::Ignored,
+                      "the session ignores a browse reply");
+
+    // LAN discovery: one server heard from several addresses is listed once, under the best one.
+    failures += Check(HostRank("127.0.0.1") == 0 && HostRank("::1") == 0, "loopback ranks lowest");
+    failures += Check(HostRank("169.254.10.2") == 1 && HostRank("FE80::1") == 1, "link-local ranks in the middle");
+    failures += Check(HostRank("192.168.1.20") == 2 && HostRank("10.0.0.5") == 2, "a LAN address ranks highest");
+    failures += Check(BeaconAddress("::1", 38290) == "[::1]:38290" && BeaconAddress("10.0.0.5", 38290) == "10.0.0.5:38290",
+                      "an IPv6 beacon host gets brackets");
     return failures;
 }
 
@@ -403,6 +543,32 @@ int main(int argc, char** argv) {
             } else if (!end.token.empty() || !end.forgetToken) {
                 error = "the dead token must be dropped (forgetToken)";
             }
+        }
+        // Browse and join-by-token transcripts: what the browse reply held, and why the failed joins failed.
+        const LobbyState& finalState = player.State();
+        const BrowseReply& browse = player.LastBrowse();
+        if (error.empty() && (name == "lobby-browse" || name == "lobby-browse-join")) {
+            if (browse.lobbies.size() != 1 || browse.lobbies[0].name != "Friday seed" ||
+                browse.lobbies[0].joinToken != kJoin || browse.lobbies[0].engineAp != "0.6.8" ||
+                browse.lobbies[0].admission != "host-approval" || !browse.lobbies[0].joinable ||
+                browse.lobbies[0].seats.total != 16 || browse.lobbies[0].seats.free != 16) {
+                error = "the browse reply was not read as the fixture states it";
+            }
+        }
+        if (error.empty() && name == "lobby-browse-hidden") {
+            if (!browse.lobbies.empty()) {
+                error = "after the host hid the lobby the browse must list nothing";
+            } else if (!finalState.failure || finalState.failure->code != "lobby-not-found" || finalState.failure->field != "lobby.joinToken") {
+                error = "a hidden lobby's join token must fail with lobby-not-found on lobby.joinToken";
+            }
+        }
+        if (error.empty() && name == "join-token-old-server") {
+            if (!finalState.failure || finalState.failure->code != "metadata-missing" || finalState.failure->field != "lobby.code") {
+                error = "a server without join tokens answers metadata-missing on lobby.code";
+            }
+        }
+        if (error.empty() && name == "lobby-browse-old-server" && player.ProbeError() != "bad-message") {
+            error = "a server without lobby.browse answers bad-message";
         }
         if (error.empty() && name == "approval-join") {
             const auto& got = player.PhasesAfterServerLines();

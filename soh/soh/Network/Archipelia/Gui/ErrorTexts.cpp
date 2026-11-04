@@ -78,6 +78,10 @@ const std::map<std::string, Row>& LobbyRows() {
         { "bad-frame", { "The lobby sent a message this client could not read.",
                          "Update Ship of Harkinian if the problem stays.", false } },
         { "forbidden", { "The lobby does not allow this client.", "Ask the host what is wrong, then join again.", false } },
+        { "browse-unsupported", { "This server is too old to list its lobbies.",
+                                  "Switch to Manual and type the lobby code.", false } },
+        { "probe-timeout", { "The server did not answer in time.",
+                             "Check the server address and that the host is online.", false } },
         { "generation-failed", { "The lobby could not generate or host the multiworld.",
                                  "The host can fix the cause and start again.", true } },
     };
@@ -124,6 +128,10 @@ std::string LobbyErrorText(const Lobby::Problem& problem) {
         return problem.message.empty() ? problem.code : problem.message; // unknown code: the server's words
     }
     std::string detail;
+    if (problem.code == "lobby-not-found" && problem.field == "lobby.joinToken") {
+        return "That lobby is gone, or its join token changed. Refresh the list and pick it again, or switch to Manual "
+               "and type the lobby code.";
+    }
     if (problem.code == "rate-limited") {
         detail = problem.retryAfter > 0 ? "Wait " + std::to_string(problem.retryAfter) + " seconds." : std::string();
         return Join(row->second.what, detail, problem.retryAfter > 0 ? "Then try again." : row->second.todo);

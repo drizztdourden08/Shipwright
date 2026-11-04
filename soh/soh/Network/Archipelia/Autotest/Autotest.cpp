@@ -7,7 +7,8 @@
 //          for file 1). First frame: windowed, at most 640x480 (or the config's "window" size, for captures). The CVars
 //          are never saved by this code; other code that saves CVars writes them to the harness-owned run folder.
 //   join   first frame: importYaml (AutotestImportYaml.cpp), OptionsState preset + values, slot name, then
-//          LobbyMode::Start (lobby) or ArchipeliaService Server mode + Connect (server).
+//          LobbyMode::Start (lobby; with "lobby.auto" a lobby.browse comes first and the first joinable lobby is joined
+//          by its join token) or ArchipeliaService Server mode + Connect (server).
 //   file   AutotestFileSelect.cpp, as soon as File Select's main menu is idle and the AP snapshot is ready; with
 //          "fileSelect": "human" AutotestFileSelectHuman.cpp instead (Prepare seed, then controller presses only).
 //   report every frame the stage is recomputed; the result file is written on every stage change and once per second
@@ -20,6 +21,8 @@
 #include <chrono>
 #include <cstdlib>
 #include <ctime>
+#include <filesystem>
+#include <memory>
 
 #include <libultraship/bridge/consolevariablebridge.h>
 #include <ship/Context.h>
@@ -33,6 +36,7 @@
 #include "soh/Network/Archipelia/Archipelago/ApSave.h"
 #include "soh/Network/Archipelia/Gui/OptionsState.h"
 #include "soh/Network/Archipelia/Lobby/LobbyMode.h"
+#include "soh/Network/Archipelia/Lobby/LobbyProbe.h"
 #include "soh/Network/Archipelia/Options/ApCVars.h"
 #include "soh/SaveManager.h"
 #include "soh/ShipInit.hpp"
@@ -150,6 +154,10 @@ void ShrinkWindow() {
 
 // ---- Join -----------------------------------------------------------------------------------------------------------
 
+std::string sYaml;                           // the player YAML of the lobby join
+std::unique_ptr<Lobby::LobbyProbe> sBrowse;  // the browse of "lobby.auto", until it answers
+void StartLobbyJoin(LobbyMode::JoinRequest request);
+
 void Join() {
     sJoinStarted = true;
     OptionsState& options = OptionsState::Instance();
@@ -192,12 +200,60 @@ void Join() {
         Fail("the player YAML is not valid: " + yaml.ErrorText());
         return;
     }
-    if (!LobbyMode::Start(sConfig.lobbyAddress, sConfig.lobbyCode, sConfig.slot, yaml.text, sConfig.displayName)) {
+    sYaml = yaml.text;
+    if (sConfig.lobbyAuto) {
+        // Auto: ask the server which lobbies it shows (the Lobby page's list), then join the first joinable one.
+        const std::string cert = Ship::Context::LocateFileAcrossAppDirs("networking/cacert.pem");
+        std::error_code ec;
+        sBrowse = Lobby::LobbyProbe::Browse(sConfig.lobbyAddress,
+                                            !cert.empty() && std::filesystem::exists(cert, ec) ? cert : std::string());
+        SPDLOG_INFO("[Archipelia] autotest: browsing {} for a lobby to join", sConfig.lobbyAddress);
+        return;
+    }
+    LobbyMode::JoinRequest request;
+    request.address = sConfig.lobbyAddress;
+    request.lobby.code = sConfig.lobbyCode;
+    request.lobby.joinToken = sConfig.lobbyJoinToken;
+    StartLobbyJoin(request);
+}
+
+void StartLobbyJoin(LobbyMode::JoinRequest request) {
+    request.slot = sConfig.slot;
+    request.yaml = sYaml;
+    request.displayName = sConfig.displayName;
+    if (!LobbyMode::Start(request)) {
         Fail("the lobby join was refused: " + LobbyMode::LastError());
         return;
     }
-    SPDLOG_INFO("[Archipelia] autotest: joining lobby {} on {} as {}", sConfig.lobbyCode, sConfig.lobbyAddress,
-                sConfig.slot);
+    SPDLOG_INFO("[Archipelia] autotest: joining lobby {} on {} as {}",
+                request.lobby.ByToken() ? "by join token" : request.lobby.code, request.address, sConfig.slot);
+}
+
+// The answer of the Auto browse: the first lobby the server calls joinable, joined by its token.
+void TickAutoJoin() {
+    if (!sBrowse || sFinal) {
+        return;
+    }
+    const Lobby::ProbeResult result = sBrowse->Result();
+    if (result.state == Lobby::ProbeResult::State::Running) {
+        return;
+    }
+    sBrowse.reset();
+    if (result.state == Lobby::ProbeResult::State::Failed) {
+        Fail("browsing " + sConfig.lobbyAddress + " failed: " + result.failure.code +
+             (result.failure.message.empty() ? std::string() : " (" + result.failure.message + ")"));
+        return;
+    }
+    for (const Lobby::BrowsedLobby& lobby : result.answer.browse.lobbies) {
+        if (lobby.joinable) {
+            LobbyMode::JoinRequest request;
+            request.address = sConfig.lobbyAddress;
+            request.lobby.joinToken = lobby.joinToken;
+            StartLobbyJoin(request);
+            return;
+        }
+    }
+    Fail("no joinable lobby on " + sConfig.lobbyAddress);
 }
 
 
@@ -343,6 +399,7 @@ void OnFrame() {
             Join();
         }
     }
+    TickAutoJoin();
     InstallReceivedTap();
     TickActions();
     TickFileSelect();

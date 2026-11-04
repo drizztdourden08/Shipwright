@@ -74,25 +74,40 @@ struct SlotEntry {
     int64_t yamlSize = 0;
 };
 
+// How a client names the lobby it asks about or joins: the lobby code, or the join token a browse reply gave (never
+// both). A lobby the host shows on the network has a join token; a hidden one is reached by its code only.
+struct LobbyRef {
+    std::string code;      // "XXXX-XXXX"
+    std::string joinToken; // 43 characters, base64url
+    bool ByToken() const { return !joinToken.empty(); }
+};
+
 // Everything `hello` and `lobby.info` say about this client. Immutable once a session starts.
 struct HelloData {
-    std::string lobbyCode; // "XXXX-XXXX"
+    std::string lobbyCode; // "XXXX-XXXX"; empty when joining by joinToken
+    std::string joinToken; // set instead of lobbyCode to join a lobby found by lobby.browse
     ClientInfo client;
     std::string displayName;
     std::string archipelagoVersion; // X.Y.Z, must equal the lobby's engine.ap
     std::vector<std::string> capabilities;
     std::vector<WorldEntry> worlds;
     std::vector<SlotEntry> slots;
-    std::string seat; // optional
+    std::string seat; // optional: a seat the host held for this player (lobby.info.reply seats)
+    LobbyRef Ref() const { return LobbyRef{ lobbyCode, joinToken }; }
 };
 
 // "K7QM-4XT2" for any spelling the protocol accepts (case, one optional dash, Crockford aliases I/L/O); nullopt else.
 std::optional<std::string> NormalizeLobbyCode(const std::string& input);
 
+// True for a join token the protocol accepts: 43 characters of the base64url alphabet.
+bool IsJoinToken(const std::string& input);
+
 // Empty when the hello would pass the server's mandatory metadata check, else "<field>: <what is wrong>".
 std::string ValidateHello(const HelloData& data);
 
 nlohmann::json EncodeLobbyInfo(const HelloData& data, int seq);
+nlohmann::json EncodeLobbyInfo(const LobbyRef& lobby, int seq); // a lobby.info probe, without a hello behind it
+nlohmann::json EncodeLobbyBrowse(int seq);
 nlohmann::json EncodeHello(const HelloData& data, const std::string& resumeToken, int seq);
 nlohmann::json EncodeReady(bool ready, int seq);
 nlohmann::json EncodeLeave();
@@ -103,6 +118,16 @@ nlohmann::json EncodeUploadChunk(const std::string& sha256, int64_t offset, cons
 // Server frames
 // ---------------------------------------------------------------------------------------------------------------------
 
+struct HeldSeat {
+    std::string name;
+    bool free = false;
+};
+
+struct OpenSeats {
+    int total = 0;
+    int free = 0;
+};
+
 struct InfoReply {
     std::string lobbyName;
     std::string engineAp;
@@ -110,6 +135,8 @@ struct InfoReply {
     bool joinable = false;
     std::string admission; // "open" or "host-approval"
     bool allowUnlisted = false;
+    std::vector<HeldSeat> seats;      // seats the host held for named players; empty when it holds none
+    std::optional<OpenSeats> open;    // absent on a server older than 1.5.0
     Limits limits;
 };
 
@@ -214,6 +241,36 @@ struct UploadDoneMsg {
     bool ok = false;
 };
 
+// One lobby of a lobby.browse.reply: a lobby the host chose to show on the network.
+struct BrowsedLobby {
+    std::string name;
+    std::string joinToken;
+    std::string engineAp;
+    std::string admission; // "open" or "host-approval"
+    bool allowUnlisted = false;
+    bool joinable = false;
+    OpenSeats seats;
+};
+
+struct BrowseReply {
+    std::string serverName;
+    std::string serverVersion;
+    std::vector<BrowsedLobby> lobbies;
+};
+
+// What a probe connection (lobby.browse or lobby.info) can get back. A server older than 1.5.0 answers lobby.browse
+// with a fatal bad-message error and a close; that is an Error here, and the caller says "this server cannot list".
+struct ProbeOutcome {
+    enum class Kind { Browse, Info, Error, Ignored, Invalid };
+    Kind kind = Kind::Ignored;
+    BrowseReply browse;
+    InfoReply info;
+    ErrorMsg error;
+    std::string problem; // Invalid: which field is wrong
+};
+
+ProbeOutcome ParseProbeFrame(const std::string& text);
+
 using ServerMessage = std::variant<InfoReply, Welcome, ErrorMsg, AdmissionMsg, LobbyStateMsg, ProgressMsg, StartedMsg,
                                    FailedMsg, RoomStatusMsg, SlotsOkMsg, UploadReadyMsg, UploadDoneMsg>;
 
@@ -224,7 +281,8 @@ struct ParseOutcome {
     std::string problem;   // valid when kind == Invalid: which field is wrong
 };
 
-// Text frame -> message. Unknown types, lobby.browse.reply and file.chunk/file.done are Ignored.
+// Text frame -> message. Unknown types, lobby.browse.reply (ParseProbeFrame reads it) and file.chunk/file.done are
+// Ignored.
 ParseOutcome ParseServerMessage(const std::string& text);
 ParseOutcome ParseServerMessage(const nlohmann::json& frame);
 

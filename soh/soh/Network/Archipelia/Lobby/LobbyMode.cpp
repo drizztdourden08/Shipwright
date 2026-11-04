@@ -115,7 +115,7 @@ void HandOff(const StartedRoom& room) {
     }
 }
 
-std::string sSeatCode; // normalized code of the running session
+std::string sSeatCode; // SeatKey of the running session
 bool sHadSeat = false; // this session resumed a saved seat, or was welcomed and saved one
 
 // Keeps the saved seat equal to the lobby's: written after welcome, deleted when the token died or we left.
@@ -133,10 +133,7 @@ void SyncSeat() {
 // The state machine follows the protocol: a dead token ends the session (Failed) and is dropped. What the player
 // sees, and the fresh join after resume-invalid, are decided here.
 
-struct LastStart {
-    std::string address, code, slot, yaml, display;
-};
-LastStart sLast;
+JoinRequest sLast;
 std::vector<std::string> sNotices;
 int sFreshRejoins = 0; // fresh joins started after resume-invalid, since the last time a lobby got to Ready
 bool sFailureHandled = false;
@@ -165,8 +162,8 @@ void HandleFailedSession(const LobbyView& view) {
         } else {
             sFreshRejoins++;
             Notice("Your saved seat is cleared (the lobby server probably restarted). Joining again as a new member.");
-            const LastStart again = sLast;
-            if (!Start(again.address, again.code, again.slot, again.yaml, again.display)) {
+            const JoinRequest again = sLast;
+            if (!Start(again)) {
                 Notice("Could not join again: " + sError);
             }
         }
@@ -200,8 +197,31 @@ RegisterShipInitFunc sRegisterLobbyPump(RegisterLobbyPump);
 
 } // namespace
 
+// What a saved seat is filed under: the normalized lobby code, or "token:" and the start of the join token (the seat is
+// bound to this lobby, and the whole token, which can join the lobby, is not written to the config for it).
+// Empty when the reference is neither a code nor a join token.
+static std::string SeatKey(const LobbyRef& lobby) {
+    if (lobby.ByToken()) {
+        return IsJoinToken(lobby.joinToken) ? "token:" + lobby.joinToken.substr(0, 12) : std::string();
+    }
+    return NormalizeLobbyCode(lobby.code).value_or(std::string());
+}
+
 bool Start(const std::string& address, const std::string& code, const std::string& slot, const std::string& yaml,
            const std::string& displayName) {
+    JoinRequest request;
+    request.address = address;
+    request.lobby.code = code;
+    request.slot = slot;
+    request.yaml = yaml;
+    request.displayName = displayName;
+    return Start(request);
+}
+
+bool Start(const JoinRequest& request) {
+    const std::string& address = request.address;
+    const std::string& slot = request.slot;
+    const std::string& yaml = request.yaml;
     sError.clear();
     sHandedOff = false;
     sHandedUri.clear();
@@ -212,13 +232,24 @@ bool Start(const std::string& address, const std::string& code, const std::strin
         sFreshRejoins = 0;
     }
     sRejoining = false;
-    sLast = { address, code, slot, yaml, displayName };
+    sLast = request;
 
-    const std::optional<std::string> normalized = NormalizeLobbyCode(code);
-    if (!normalized) {
-        sError = "That is not a lobby code. A code has 8 letters and digits, like K7QM-4XT2.";
-        return false;
+    LobbyRef lobby = request.lobby;
+    if (lobby.ByToken()) {
+        if (!IsJoinToken(lobby.joinToken)) {
+            sError = "That is not a join token. Pick the lobby again in the list, or use its code.";
+            return false;
+        }
+        lobby.code.clear();
+    } else {
+        const std::optional<std::string> normalized = NormalizeLobbyCode(lobby.code);
+        if (!normalized) {
+            sError = "That is not a lobby code. A code has 8 letters and digits, like K7QM-4XT2.";
+            return false;
+        }
+        lobby.code = *normalized;
     }
+    const std::string seatKey = SeatKey(lobby);
     if (slot.empty() || yaml.empty() || address.empty()) {
         sError = "The server address, the slot name and the player YAML are required.";
         return false;
@@ -235,9 +266,11 @@ bool Start(const std::string& address, const std::string& code, const std::strin
     }
 
     auto plan = std::make_shared<HelloData>();
-    plan->lobbyCode = *normalized;
+    plan->lobbyCode = lobby.code;
+    plan->joinToken = lobby.joinToken;
+    plan->seat = request.seat;
     plan->client = BuildClientInfo(world.hasProof);
-    plan->displayName = displayName.empty() ? slot : displayName;
+    plan->displayName = request.displayName.empty() ? slot : request.displayName;
     plan->archipelagoVersion = kClientArchipelagoVersion;
     plan->capabilities = { "slots.yaml", "worlds.upload" };
     plan->worlds.push_back(world.entry);
@@ -260,10 +293,10 @@ bool Start(const std::string& address, const std::string& code, const std::strin
         config.caFile = cert;
     }
     // A saved seat for this very lobby is resumed (hello.resume): no lobby.info, no new member.
-    const Seat::SavedSeat seat = Seat::Matching(address, *normalized);
+    const Seat::SavedSeat seat = Seat::Matching(address, seatKey);
     config.resumeToken = seat.token;
     config.resumeMemberId = seat.memberId;
-    sSeatCode = *normalized;
+    sSeatCode = seatKey;
     sHadSeat = !seat.token.empty();
     Seat::Remember(seat.token, seat.memberId);
     const auto pin = sPins.find(address);
@@ -313,9 +346,13 @@ std::vector<std::string> TakeNotices() {
     return out;
 }
 
+bool HasSavedSeat(const std::string& address, const LobbyRef& lobby) {
+    const std::string key = SeatKey(lobby);
+    return !key.empty() && !Seat::Matching(address, key).token.empty();
+}
+
 bool HasSavedSeat(const std::string& address, const std::string& code) {
-    const std::optional<std::string> normalized = NormalizeLobbyCode(code);
-    return normalized && !Seat::Matching(address, *normalized).token.empty();
+    return HasSavedSeat(address, LobbyRef{ code, std::string() });
 }
 
 void Poll() {

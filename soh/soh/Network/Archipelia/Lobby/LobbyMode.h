@@ -28,7 +28,17 @@ namespace Archipelia::Lobby::LobbyMode {
 bool Start(const std::string& address, const std::string& code, const std::string& slot, const std::string& yaml,
            const std::string& displayName = std::string());
 
-// True when a seat saved by an earlier run (or this one) can be resumed for this address and code.
+// Everything a join needs. `lobby` is a code (typed in) or a join token (picked from the browsed list of a server).
+// `seat` is the name of a seat the lobby holds for this player (the Seat select); empty = any free seat.
+struct JoinRequest {
+    std::string address;
+    LobbyRef lobby;
+    std::string slot, yaml, displayName, seat;
+};
+bool Start(const JoinRequest& request);
+
+// True when a seat saved by an earlier run (or this one) can be resumed for this address and lobby.
+bool HasSavedSeat(const std::string& address, const LobbyRef& lobby);
 bool HasSavedSeat(const std::string& address, const std::string& code);
 
 // Leaves the lobby (token dropped, saved seat deleted). Also forgets a saved seat when no session is running.

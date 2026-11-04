@@ -33,6 +33,10 @@ std::optional<Beacon> ParseBeacon(const std::string& datagram);
 // True when the beacon's protocol major is one this client speaks (kProtocolVersion).
 bool BeaconCompatible(const Beacon& beacon);
 
+// How good a sender address is to reach a server by: 2 a LAN or public address, 1 link-local (169.254.x.x, fe80:),
+// 0 loopback. One server heard from more than one address is listed once, under the best one.
+int HostRank(const std::string& host);
+
 // "host:port" for the Server field. An IPv6 host gets brackets.
 std::string BeaconAddress(const std::string& host, int port);
 
