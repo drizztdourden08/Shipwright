@@ -5,12 +5,12 @@
 //
 // Flow, one request at a time, driven by TickCapture on the game thread:
 //   show    options / lobby / server: the F1 menu on the Archipelia page (the CVars SohGui::ShowRandomizerSettingsMenu
-//           uses: gSettings.Menu.ActiveHeader and the section's sidebar CVar). It is one page with two rows (the
-//           configuration panel and the container; the collapsible Archipelago options), so the three names show the
-//           same page; the first row draws the lobby parts in lobby mode and the server parts in server mode
-//           (switching the mode would disconnect, so the page shows the run's mode; the result says which in
-//           "panel"). "options" also opens the Archipelago options row and scrolls it into view (the CVar goes back
-//           afterwards). console / hints: the Archipelia Console or Hints window, menu closed.
+//           uses: gSettings.Menu.ActiveHeader and the section's sidebar CVar). It is one page, a stepper and the
+//           container of the current step. "options" shows the Options step. Before the join, "lobby" and "server"
+//           show the Join lobby / Connect step (with "lobbyConnect" in that detection mode); after the join they show
+//           the step the session is at (PageSteps.h, ForcePageStep). Switching the connection type would disconnect,
+//           so the page shows the run's mode (the result says which in "panel"). console / hints: the Archipelia
+//           Console or Hints window, menu closed.
 //   settle  at least kSettleFrames game frames and kSettleTime, so ImGui has laid out and sized the windows. With
 //           "lobbyConnect": "auto" also until the lobby list has an answer (at most kBrowseWait).
 //   grab    the capture GuiWindow queues the frame grab in the next ImGui frame (AutotestCaptureGpu.cpp).
@@ -33,7 +33,8 @@
 #include "soh/Network/Archipelia/ArchipeliaService.h"
 #include "soh/Network/Archipelia/Gui/ApConsoleWindow.h"
 #include "soh/Network/Archipelia/Gui/ApHintWindow.h"
-#include "soh/Network/Archipelia/Gui/OptionsPanel.h"
+#include "soh/Network/Archipelia/Gui/ArchipeliaMenu.h"
+#include "soh/Network/Archipelia/Gui/PageSteps.h"
 #include "soh/Network/Archipelia/Lobby/LobbyBrowser.h"
 #include "soh/Network/Archipelia/Lobby/LobbyCVars.h"
 #include "soh/Network/Archipelia/Options/OptionsCVars.h"
@@ -80,8 +81,7 @@ struct Saved {
     bool draft = false; // the connection draft was changed (lobbyConnect)
     int connectMode = kUnset;
     int location = kUnset;
-    bool optionsRow = false; // the Archipelago options row was opened for the "options" page
-    int optionsOpen = kUnset;
+    bool step = false; // the page was forced onto a step (PageSteps.h)
 } sSaved;
 
 bool IsPage(const std::string& page) {
@@ -123,12 +123,15 @@ void ShowPage(const std::string& page) {
         CVarSetInteger(CVAR_LOBBY_LOCATION, 0); // Local
         CVarSetInteger(CVAR_LOBBY_CONNECT_MODE, sCurrent.lobbyConnect == "manual" ? 1 : 0);
     }
-    sSaved.optionsRow = page == "options";
-    if (sSaved.optionsRow) {
-        // the Archipelago options row is collapsed by default: open it and bring it into view for the grab
-        sSaved.optionsOpen = CVarGetInteger(CVAR_ARCHIPELIA_OPTIONS_OPEN, kUnset);
-        CVarSetInteger(CVAR_ARCHIPELIA_OPTIONS_OPEN, 1);
-        ScrollToOptionsSection();
+    sSaved.step = false;
+    if (page == "options") {
+        // the Options step, even while a session runs (then the options are locked)
+        ForcePageStep(kStepOptions);
+        sSaved.step = true;
+    } else if (menuPage && !PageInSession()) {
+        // before the join: the Join lobby / Connect step (the session's own step is shown after the join)
+        ForcePageStep(kStepJoin);
+        sSaved.step = true;
     }
     if (menuPage) {
         CVarSetString(kHeaderCVar, "Archipelia");
@@ -168,9 +171,9 @@ void RestorePage() {
         RestoreInteger(CVAR_LOBBY_LOCATION, sSaved.location);
         sSaved.draft = false;
     }
-    if (sSaved.optionsRow) {
-        RestoreInteger(CVAR_ARCHIPELIA_OPTIONS_OPEN, sSaved.optionsOpen);
-        sSaved.optionsRow = false;
+    if (sSaved.step) {
+        ForcePageStep(0);
+        sSaved.step = false;
     }
     RestoreString(kHeaderCVar, sSaved.header);
     RestoreString(kSidebarCVar, sSaved.sidebar);

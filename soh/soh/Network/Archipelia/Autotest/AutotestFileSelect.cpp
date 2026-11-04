@@ -5,7 +5,7 @@
 // file performs the exact calls those screens end in, on the live FileChooseContext, from the OnFileChooseMain hook (it runs at the top of FileChoose_Main, before
 // the menu update functions):
 //
-//   1. ApSeedBuilder::Build(snapshot)       what the "Prepare seed" button does; sets SetSpoilerLoaded(true). It runs
+//   1. ApSeedBuilder::Build(snapshot)       what the automatic build (ApAutoSeed) does, unless it already ran; sets SetSpoilerLoaded(true). It runs
 //                                           in the same frame as step 3, because FileChoose_UpdateRandomizer (main
 //                                           menu) clears the spoiler flag when no spoiler file exists. A human gets
 //                                           the same result over several frames from ApFileSelect.cpp.
@@ -29,7 +29,9 @@
 #include <spdlog/spdlog.h>
 
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
+#include "soh/Enhancements/randomizer/SeedContext.h"
 #include "soh/Network/Archipelia/Archipelago/ApClient.h"
+#include "soh/Network/Archipelia/Archipelago/ApFileSelect.h"
 #include "soh/ResourceManagerHelpers.h"
 #include "soh/SaveManager.h"
 
@@ -89,11 +91,16 @@ void OnFileChooseMain(void* gameState) {
         return;
     }
 
-    // 1. Seed (always rebuilt here, so the spoiler flag is fresh for Sram_InitSave)
-    std::string error;
-    if (!ApSeedBuilder::Build(client.GetSnapshot(), &error)) {
-        Fail("seed build failed: " + (error.empty() ? std::string("unknown reason") : error));
-        return;
+    // 1. Seed: the automatic build (ApAutoSeed) may have made it already; then it is used as it is (no second build)
+    //    and the "seed generated" flag is set, which is what Sram_InitSave needs.
+    if (ApFileSelect::PendingSeedIsActive()) {
+        Rando::Context::GetInstance()->SetSeedGenerated(true);
+    } else {
+        std::string error;
+        if (!ApSeedBuilder::Build(client.GetSnapshot(), &error)) {
+            Fail("seed build failed: " + (error.empty() ? std::string("unknown reason") : error));
+            return;
+        }
     }
 
     // 2. Slot: erase, default name, Randomizer quest

@@ -2,9 +2,12 @@
 
 #ifdef __cplusplus
 
+#include <algorithm>
+
 #include <imgui.h>
 
-// Layout helpers of the Archipelia page (rows with the label on the left and the controls on the right).
+// Layout helpers of the Archipelia page (rows with the label on the left and the controls on the right, the action
+// line under the container).
 namespace Archipelia {
 
 // Width of a UIWidgets::Button with Sizes::Inline: the text before "##" plus the 10 px button padding on each side.
@@ -12,13 +15,11 @@ inline float InlineButtonWidth(const char* label) {
     return ImGui::CalcTextSize(label, nullptr, true).x + 20.0f;
 }
 
-// The width of segment buttons drawn on one line, with the item spacing between them.
-inline float SegmentsWidth(const char* const* labels, int count) {
-    float width = 0.0f;
-    for (int i = 0; i < count; i++) {
-        width += InlineButtonWidth(labels[i]) + (i > 0 ? ImGui::GetStyle().ItemSpacing.x : 0.0f);
-    }
-    return width;
+// The width of the text box of a label-left / box-right row: up to 20 font sizes, less when the region is narrower.
+inline float RowInputWidth(const char* label) {
+    const float labelWidth = ImGui::CalcTextSize(label).x + ImGui::GetStyle().ItemSpacing.x;
+    return std::max(ImGui::GetFontSize() * 4.0f,
+                    std::min(ImGui::GetFontSize() * 20.0f, ImGui::GetContentRegionAvail().x - labelWidth));
 }
 
 // Starts a "space-between" row: `label` at the left edge, then the cursor moves so that a control `controlWidth` wide
@@ -39,7 +40,7 @@ inline void BeginSpaceBetweenRow(const char* label, float controlWidth, float fr
 // The line under the container: the status text on the left (wrapped to the cell), the action button on the right.
 // BeginActionLine starts it in the status cell; NextActionCell moves to the button cell; EndActionLine closes it.
 inline float ActionButtonWidth() {
-    return ImGui::GetFontSize() * 9.0f;
+    return ImGui::GetFontSize() * 10.0f;
 }
 
 inline bool BeginActionLine(const char* id) {

@@ -4,7 +4,7 @@
 // them: it presses buttons on controller 0 and lets FileChoose_Main do everything, so the code that runs is exactly what a
 // player gets. The only calls that are not button presses are the ones a player does elsewhere:
 //
-//   * ApSeedBuilder::Build(snapshot)  what the "Prepare seed" button of the Server panel calls (ApServerPanel.cpp
+//   * ApSeedBuilder::Build(snapshot)  what the automatic build (ApAutoSeed) calls; used only if it has not run (ApServerPanel.cpp
 //                                     DrawSeedBanner), once the AP snapshot is ready. ApFileSelect.cpp then keeps the
 //                                     prepared seed alive while the presses walk through File Select; the run checks that
 //                                     it still is (PendingSeedIsActive) before Start Randomizer.
@@ -227,9 +227,9 @@ void OnFileChooseMain(void* gameState) {
         if (!client.IsSnapshotReady()) {
             return;
         }
-        // The Prepare seed button's call (ApServerPanel.cpp)
+        // The seed is built by itself (ApAutoSeed, on File Select): take it when it is there, build only if not
         std::string error;
-        if (!ApSeedBuilder::Build(client.GetSnapshot(), &error)) {
+        if (!ApFileSelect::PendingSeedIsActive() && !ApSeedBuilder::Build(client.GetSnapshot(), &error)) {
             Fail("Prepare seed failed: " + (error.empty() ? std::string("unknown reason") : error));
             return;
         }

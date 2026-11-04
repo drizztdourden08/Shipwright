@@ -9,7 +9,7 @@ namespace ApFileSelect {
 
 // True when a seed is pending (ApSeedBuilder::Build ran) and the Rando::Context still holds it. False once something
 // else replaced the context (a generated seed, a dropped spoiler file, a loaded Randomizer file); the player then
-// presses "Prepare seed" again.
+// can ask for the room's seed again (ApAutoSeed::BuildAgain).
 bool PendingSeedIsActive();
 
 } // namespace ApFileSelect

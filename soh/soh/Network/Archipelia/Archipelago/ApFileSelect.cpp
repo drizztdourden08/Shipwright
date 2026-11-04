@@ -15,7 +15,7 @@
 //
 // The flag is ours only while the context holds the AP seed:
 //   * another seed took over the context (Generate, a dropped spoiler file): hands off, the player generated it on
-//     purpose and the AP seed is no longer in the context (the server panel offers "Prepare seed" again);
+//     purpose and the AP seed is no longer in the context (the server panel offers "Use the room's seed again");
 //   * a file is loaded, or nothing is pending any more (file bound): the flag is cleared, as before Build.
 
 #include "ApFileSelect.h"

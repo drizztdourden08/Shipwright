@@ -63,10 +63,10 @@ static void DrawLockedBanner() {
 
 // The game options are not drawn again here: the Randomizer tab is where they live. The button says so and jumps there
 // (the same CVars SohGui::ShowRandomizerSettingsMenu sets; the menu is already open, so nothing else is needed).
-// The player name lives in the config panel at the top of the page (the same CVar).
+// The player name is on the Join lobby / Connect step (the same CVar).
 static void DrawRandomizerLink() {
-    WrappedDisabled("Every game option comes straight from the Randomizer tab: set them there. The two columns on "
-                    "the right are only the Archipelago options the Randomizer tab has no setting for.");
+    WrappedDisabled("Every game option comes straight from the Randomizer tab: set them there. The groups "
+                    "below are only the Archipelago options the Randomizer tab has no setting for.");
     if (ToolbarButton("Open Randomizer tab",
                       "The game options come from the Randomizer tab; the YAML takes them from there.")) {
         CVarSetString(CVAR_SETTING("Menu.ActiveHeader"), "Randomizer");
@@ -203,7 +203,7 @@ static void DrawYamlToolbar(OptionsState& state) {
         const bool ok = state.ImportYamlText(clip == nullptr ? "" : clip, message);
         SetStatus(message, !ok);
     }
-    if (WrappingToolbarButton("Reset", "Puts the Archipelago options (the two columns on the right) back to their "
+    if (WrappingToolbarButton("Reset", "Puts the Archipelago options (the groups below) back to their "
                                        "defaults. They have no Randomizer tab counterpart.")) {
         state.ResetAll();
         SetStatus("The Archipelago options are back to their defaults.", false);
@@ -248,30 +248,40 @@ static void DrawSchemaMissing(OptionsState& state) {
     }
 }
 
-// Frames left in which the page keeps scrolling the section header to the top (the section may have just opened, and
-// the scroll range only grows once its content has been laid out).
-static int sScrollFrames = 0;
-
-bool OptionsSectionOpen() {
-    return CVarGetInteger(CVAR_ARCHIPELIA_OPTIONS_OPEN, 0) != 0;
+// What the groups are for, one line above them.
+static void DrawGroupsIntro() {
+    WrappedDisabled("These options go into the player YAML that is sent to the lobby (or kept for the room) when you "
+                    "join.");
 }
 
-void SetOptionsSectionOpen(bool open) {
-    CVarSetInteger(CVAR_ARCHIPELIA_OPTIONS_OPEN, open ? 1 : 0);
-}
-
-void ScrollToOptionsSection() {
-    sScrollFrames = 8;
-}
-
-// The three columns of the open section: the explanation and the YAML tools, then the Archipelago-only rows by concern.
-static void DrawColumns(OptionsState& state, bool locked) {
-    if (!ImGui::BeginTable("##ApOptionsColumns", 3, ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_BordersInnerV)) {
+// The two columns of option groups: World, Logic, Item pool & traps | Prices, Other.
+static void DrawGroupColumns(OptionsState& state) {
+    if (!ImGui::BeginTable("##ApOptionsColumns", 2, ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_BordersInnerV)) {
         return;
     }
     ImGui::TableNextRow();
-
     ImGui::TableNextColumn();
+    DrawGroups(state, kLeftGroups);
+    ImGui::TableNextColumn();
+    DrawGroups(state, kRightGroups);
+    DrawGroup(state, "Other", OtherKeys(state));
+    ImGui::EndTable();
+}
+
+void DrawOptionsStep() {
+    OptionsState& state = OptionsState::Instance();
+    state.EnsureLoaded();
+    state.Tick();
+    if (!state.Ready()) {
+        DrawSchemaMissing(state);
+        return;
+    }
+    const bool locked = OptionsLocked();
+    if (locked) {
+        DrawLockedBanner();
+    }
+
+    // Row 1: the explanation and the YAML tools, full width.
     DrawRandomizerLink();
     DrawIgnoredSettings(state);
     ImGui::BeginDisabled(locked);
@@ -281,54 +291,24 @@ static void DrawColumns(OptionsState& state, bool locked) {
     ImGui::Spacing();
     DrawPreview(state);
 
-    ImGui::TableNextColumn();
+    // Row 2: the option groups in two columns.
+    ImGui::Spacing();
+    DrawGroupsIntro();
     ImGui::BeginDisabled(locked);
-    DrawGroups(state, kLeftGroups);
+    DrawGroupColumns(state);
     ImGui::EndDisabled();
-
-    ImGui::TableNextColumn();
-    ImGui::BeginDisabled(locked);
-    DrawGroups(state, kRightGroups);
-    DrawGroup(state, "Other", OtherKeys(state));
-    ImGui::EndDisabled();
-
-    ImGui::EndTable();
 }
 
-void DrawArchipelagoOptions() {
+void DrawOptionsReadOnly() {
     OptionsState& state = OptionsState::Instance();
     state.EnsureLoaded();
-    state.Tick();
-
-    // The header is the open/closed switch; the choice is remembered in a CVar (closed by default).
-    const bool wasOpen = OptionsSectionOpen();
-    ImGui::SetNextItemOpen(wasOpen, ImGuiCond_Always);
-    PushStyleHeader(THEME_COLOR);
-    const bool open = ImGui::CollapsingHeader("Archipelago options###ArchipeliaOptionsHeader");
-    PopStyleHeader();
-    if (open != wasOpen) {
-        SetOptionsSectionOpen(open);
-        Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
-    }
-    if (sScrollFrames > 0) {
-        sScrollFrames--;
-        if (open) {
-            ImGui::SetScrollHereY(0.0f);
-        }
-    }
-    if (!open) {
-        return;
-    }
-
     if (!state.Ready()) {
-        DrawSchemaMissing(state);
         return;
     }
-    const bool locked = OptionsLocked();
-    if (locked) {
-        DrawLockedBanner();
-    }
-    DrawColumns(state, locked);
+    ImGui::SeparatorText("Archipelago options");
+    ImGui::BeginDisabled(true);
+    DrawGroupColumns(state);
+    ImGui::EndDisabled();
 }
 
 } // namespace Archipelia

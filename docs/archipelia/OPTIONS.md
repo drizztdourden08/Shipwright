@@ -29,13 +29,13 @@ Import YAML / Paste YAML --ParsePlayerYaml--> values --WriteToRandomizer--> Rand
   merges the live Randomizer reading over them. `ImportYamlText` replaces the values, then writes the file's game options to
   the Randomizer tab. Own presets and the meta presets are gone from the page (SoH's own Presets menu applies Randomizer
   presets).
-- `Gui/OptionsPanel`: `DrawArchipelagoOptions()`, row 2 of the one Archipelia page (no left menu; the player name is in the
-  config panel of row 1): a collapsing header "Archipelago options" (closed by default, open state in the
-  `Archipelia.OptionsOpen` CVar) and, when open, three columns. Column 1: the note that every game option comes from the
-  Randomizer tab, the Open Randomizer tab button, a one-line "N settings left out of the YAML" (tooltip lists them), the
-  YAML path, Import / Export / Copy / Paste / Reset and a collapsed YAML preview. Columns 2 and 3: the Archipelago-only
-  rows by concern (World, Logic, Item pool & traps | Prices, Other; `Other` catches any schema key no group names).
-  Locked while connected or in a lobby, as before.
+- `Gui/OptionsPanel`: `DrawOptionsStep()`, the Options step (step 1) of the Archipelia page's wizard (no left menu; the
+  player name is on the Join lobby / Connect step). Row 1: the note that every game option comes from the Randomizer tab,
+  the Open Randomizer tab button, a one-line "N settings left out of the YAML" (tooltip lists them), the YAML path,
+  Import / Export / Copy / Paste / Reset and a collapsed YAML preview. Row 2: a line saying the options go into the player
+  YAML sent when joining, then two columns with the Archipelago-only rows by concern (World, Logic, Item pool & traps |
+  Prices, Other; `Other` catches any schema key no group names). Locked while connected or in a lobby, as before.
+  `DrawOptionsReadOnly()` draws the same groups greyed out at the bottom of the Playing step.
 
 ## Archipelago-only rows (15, editable on the page)
 
