@@ -26,7 +26,7 @@ ROM-derived archives.
 
 ```
 cmake -S tests/lobby -B build/tests-lobby -G "Visual Studio 17 2022" -A x64 ^
-  -DCMAKE_TOOLCHAIN_FILE=build/x64/vcpkg/scripts/buildsystems/vcpkg.cmake ^
+  -DCMAKE_TOOLCHAIN_FILE=%CD%/build/x64/vcpkg/scripts/buildsystems/vcpkg.cmake ^
   -DVCPKG_TARGET_TRIPLET=x64-windows-static -DVCPKG_MANIFEST_MODE=OFF ^
   -DVCPKG_INSTALLED_DIR=build/x64/vcpkg/installed ^
   -DCMAKE_PREFIX_PATH=build/x64/vcpkg/installed/x64-windows-static
