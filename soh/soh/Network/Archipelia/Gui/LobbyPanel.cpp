@@ -11,6 +11,7 @@
 
 #include "soh/Network/Archipelia/Archipelago/ApClient.h"
 #include "soh/Network/Archipelia/ArchipeliaService.h"
+#include "soh/Network/Archipelia/Gui/GuiText.h"
 #include "soh/Network/Archipelia/Gui/ApServerPanel.h"
 #include "soh/Network/Archipelia/Gui/LobbyConnectPanel.h"
 #include "soh/Network/Archipelia/Gui/LobbyProgressLog.h"
@@ -78,7 +79,7 @@ void DrawSteps(const LobbyView& view) {
     const float dotWidth = ImGui::CalcTextSize("\xC2\xB7").x + ImGui::GetStyle().ItemSpacing.x * 2.0f;
     float used = 0.0f;
     for (int i = 1; i <= 5; i++) {
-        const float width = ImGui::CalcTextSize(kLabels[i - 1]).x + ImGui::CalcTextSize("[]").x;
+        const float width = ImGui::CalcTextSize(kLabels[i - 1]).x;
         if (i > 1 && used + dotWidth + width <= avail) {
             ImGui::SameLine();
             ImGui::TextDisabled("%s", "\xC2\xB7"); // middle dot
@@ -87,11 +88,13 @@ void DrawSteps(const LobbyView& view) {
         } else {
             used = width;
         }
+        // Colour only: the current step in yellow (green once the room started, red when the join failed), the steps
+        // before it in the ok colour, the ones after it dim.
         if (i == current) {
             const ImVec4 color = view.phase == LobbyPhase::Failed ? kRed : kYellow;
-            ImGui::TextColored(view.phase == LobbyPhase::Started ? kGreen : color, "[%s]", kLabels[i - 1]);
+            ImGui::TextColored(view.phase == LobbyPhase::Started ? kGreen : color, "%s", kLabels[i - 1]);
         } else if (i < current) {
-            ImGui::TextUnformatted(kLabels[i - 1]);
+            ImGui::TextColored(kGreen, "%s", kLabels[i - 1]);
         } else {
             ImGui::TextDisabled("%s", kLabels[i - 1]);
         }
@@ -103,45 +106,45 @@ void DrawStatusHeader(const LobbyView& view) {
     switch (view.phase) {
         case LobbyPhase::Idle:
             if (sStarting) {
-                ImGui::TextColored(kYellow, "Connecting to the lobby...");
+                WrappedColored(kYellow, "Connecting to the lobby...");
             } else {
-                ImGui::TextDisabled("Not in a lobby");
+                WrappedDisabled("Not in a lobby");
             }
             break;
         case LobbyPhase::Info:
         case LobbyPhase::Hello:
-            ImGui::TextColored(kYellow, "Joining the lobby%s...", name.c_str());
+            WrappedColored(kYellow, "Joining the lobby%s...", name.c_str());
             break;
         case LobbyPhase::Uploading:
-            ImGui::TextColored(kYellow, "Uploading to the lobby%s (%d/%d)", name.c_str(), view.uploadsFinished,
+            WrappedColored(kYellow, "Uploading to the lobby%s (%d/%d)", name.c_str(), view.uploadsFinished,
                                view.uploadsTotal);
             break;
         case LobbyPhase::Pending:
             if (view.admission != Lobby::Admission::Approved) {
-                ImGui::TextColored(kYellow, "Lobby pending%s: waiting for host approval", name.c_str());
+                WrappedColored(kYellow, "Lobby pending%s: waiting for host approval", name.c_str());
             } else {
-                ImGui::TextColored(kYellow, "Lobby pending%s: %s", name.c_str(),
+                WrappedColored(kYellow, "Lobby pending%s: %s", name.c_str(),
                                    view.slotWait.empty() ? "waiting for the host to accept the world" : view.slotWait.c_str());
             }
             break;
         case LobbyPhase::Ready:
-            ImGui::TextColored(kGreen, "Lobby ready%s: waiting for the host to start the room", name.c_str());
+            WrappedColored(kGreen, "Lobby ready%s: waiting for the host to start the room", name.c_str());
             break;
         case LobbyPhase::Started:
-            ImGui::TextColored(kGreen, "Room started%s", name.c_str());
+            WrappedColored(kGreen, "Room started%s", name.c_str());
             break;
         case LobbyPhase::Failed:
-            ImGui::TextColored(kRed, "Could not join the lobby");
+            WrappedColored(kRed, "Could not join the lobby");
             break;
     }
     if (view.reconnecting) {
-        ImGui::TextColored(kYellow, "Connection lost, reconnecting...");
+        WrappedColored(kYellow, "Connection lost, reconnecting...");
     }
     if (!view.lobbyAp.empty() && view.phase != LobbyPhase::Failed) {
-        ImGui::TextColored(kGreen, "Engine Archipelago %s matches the lobby", view.lobbyAp.c_str());
+        WrappedColored(kGreen, "Engine Archipelago %s matches the lobby", view.lobbyAp.c_str());
     }
     if (view.othersApproved >= 0 && IsActive(view.phase)) {
-        ImGui::TextDisabled("Other members: %d approved, %d waiting", view.othersApproved,
+        WrappedDisabled("Other members: %d approved, %d waiting", view.othersApproved,
                             view.othersPending < 0 ? 0 : view.othersPending);
     }
 }
@@ -153,23 +156,23 @@ void DrawRoomConnection() {
     switch (ArchipeliaService::GetInstance().GetStatus()) {
         case Status::Connected:
             if (client.IsSnapshotReady()) {
-                ImGui::TextColored(kGreen, "Archipelago: connected"); // who we are is in the Room block
+                WrappedColored(kGreen, "Archipelago: connected"); // who we are is in the Room block
             } else {
-                ImGui::TextColored(kYellow, "Archipelago: connected, loading room data...");
+                WrappedColored(kYellow, "Archipelago: connected, loading room data...");
             }
             break;
         case Status::Failed: {
-            ImGui::TextColored(kRed, "Archipelago: connection failed");
+            WrappedColored(kRed, "Archipelago: connection failed");
             const std::string error = ArchipeliaService::GetInstance().GetLastError();
             if (!error.empty()) {
                 ImGui::PushTextWrapPos(0.0f);
-                ImGui::TextColored(kRed, "%s", error.c_str());
+                WrappedColored(kRed, "%s", error.c_str());
                 ImGui::PopTextWrapPos();
             }
             break;
         }
         default:
-            ImGui::TextColored(kYellow, "Archipelago: connecting to the room...");
+            WrappedColored(kYellow, "Archipelago: connecting to the room...");
             break;
     }
 }
@@ -258,13 +261,13 @@ void DrawLobbyJoin() {
 
     // The connection hierarchy (Lobby on, Connection, list or address and code, lobby, seat, name). While a session
     // runs it shows the values read-only.
-    const LobbyChoice choice = DrawLobbyConnect(active);
+    const LobbyChoice choice = DrawLobbyConnect(active, view);
     Spacer(4.0f);
 
     const PlayerYamlResult& yaml = options.Preview();
     if (!yaml.ok && !active) {
         ImGui::PushTextWrapPos(0.0f);
-        ImGui::TextColored(kYellow, "The player YAML is not valid yet: %s",
+        WrappedColored(kYellow, "The player YAML is not valid yet: %s",
                            yaml.issues.empty() ? "see the Archipelago options." : yaml.issues.front().c_str());
         ImGui::PopTextWrapPos();
     }

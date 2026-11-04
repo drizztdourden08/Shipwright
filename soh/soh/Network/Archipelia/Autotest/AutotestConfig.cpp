@@ -147,6 +147,8 @@ bool LoadConfig(const std::filesystem::path& file, Config* config, std::string* 
     config->timeoutSeconds = IntAt(root, "timeoutSeconds", 600);
     const auto deathLink = root.find("deathLink");
     config->deathLink = deathLink != root.end() && deathLink->is_boolean() && deathLink->get<bool>();
+    const auto holdJoin = root.find("holdJoin");
+    config->holdJoin = holdJoin != root.end() && holdJoin->is_boolean() && holdJoin->get<bool>();
     config->fileSelect = StringAt(root, "fileSelect", "direct");
     const std::string importYaml = StringAt(root, "importYaml");
     if (!importYaml.empty()) {

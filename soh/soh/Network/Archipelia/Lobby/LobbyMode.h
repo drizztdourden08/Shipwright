@@ -37,6 +37,14 @@ struct JoinRequest {
 };
 bool Start(const JoinRequest& request);
 
+// Where the last Start() joined: the server address and the lobby reference (code or join token) it used. Read it
+// while a session runs to show the live values; it does not depend on what the Connect page has typed or picked.
+struct JoinTarget {
+    std::string address;
+    LobbyRef lobby;
+};
+JoinTarget CurrentTarget();
+
 // True when a seat saved by an earlier run (or this one) can be resumed for this address and lobby.
 bool HasSavedSeat(const std::string& address, const LobbyRef& lobby);
 bool HasSavedSeat(const std::string& address, const std::string& code);

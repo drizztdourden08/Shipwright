@@ -2,6 +2,7 @@
 
 #ifdef __cplusplus
 
+#include <cstdarg>
 #include <string>
 
 #include <imgui.h>
@@ -60,6 +61,27 @@ inline void WrappedTooltip(const std::string& text) {
     ImGui::TextUnformatted(text.c_str());
     ImGui::PopTextWrapPos();
     ImGui::EndTooltip();
+}
+
+// Coloured or dimmed printf text that wraps at the right edge of the column instead of running past it.
+inline void WrappedColored(const ImVec4& color, const char* fmt, ...) IM_FMTARGS(2);
+inline void WrappedColored(const ImVec4& color, const char* fmt, ...) {
+    va_list args;
+    va_start(args, fmt);
+    ImGui::PushTextWrapPos(0.0f);
+    ImGui::TextColoredV(color, fmt, args);
+    ImGui::PopTextWrapPos();
+    va_end(args);
+}
+
+inline void WrappedDisabled(const char* fmt, ...) IM_FMTARGS(1);
+inline void WrappedDisabled(const char* fmt, ...) {
+    va_list args;
+    va_start(args, fmt);
+    ImGui::PushTextWrapPos(0.0f);
+    ImGui::TextDisabledV(fmt, args);
+    ImGui::PopTextWrapPos();
+    va_end(args);
 }
 
 // One line of text that is cut with "..." to the width left in the row. On hover the full text shows as a tooltip

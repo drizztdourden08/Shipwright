@@ -55,6 +55,7 @@ struct Config {
     int windowHeight = 0;
     std::string fileSelect = "direct"; // "direct" (calls) | "human" (controller presses only)
     std::filesystem::path importYaml;  // player YAML imported into the Options state before the join; empty = none
+    bool holdJoin = false;             // do everything up to the join, then wait for {"cmd": "join"} (stage "holding")
 };
 
 // ---- AutotestConfig.cpp
@@ -124,7 +125,7 @@ Json ActionsResult();
 
 // ---- AutotestCapture.cpp
 // The "capture" command: shows one Archipelia page ("options", "lobby", "server", "console", "hints"), lets it draw for
-// a moment, copies the rendered frame (game and ImGui, as presented) to a PNG at `path`, then hides what it opened.
+// a moment (the lobby page can first be put on its "lobbyConnect": "auto" or "manual" draft, on Local), copies the rendered frame (game and ImGui, as presented) to a PNG at `path`, then hides what it opened.
 // Requests are queued and done one at a time by TickCapture. Returns false (and logs) for a malformed command.
 bool HandleCapture(const Json& command);
 // Registers the GuiWindow that puts the frame grab callback into ImGui's draw data. Call once, only when active.

@@ -8,6 +8,7 @@
 #include <imgui.h>
 
 #include "soh/Network/Archipelia/Lobby/LobbyMessages.h"
+#include "soh/Network/Archipelia/Lobby/LobbySession.h"
 
 namespace Archipelia {
 
@@ -28,9 +29,10 @@ struct LobbyChoice {
 //     Auto:   the lobbies of the servers around, refreshed every few seconds; pick one
 //     Manual: address (host and port) and lobby code
 //   then, for both: the lobby that was picked or typed, a Seat select when the lobby holds seats, and the name.
-// While `active` (a lobby session runs) the values are shown read-only. Draws into the current region; call it in every
+// While `active` (a lobby session runs) the values are shown read-only, read from the live session (`view` and
+// LobbyMode::CurrentTarget), not from the draft. Draws into the current region; call it in every
 // frame the page is shown (that is what keeps the list fresh, Lobby/LobbyBrowser.h).
-LobbyChoice DrawLobbyConnect(bool active);
+LobbyChoice DrawLobbyConnect(bool active, const Lobby::LobbyView& view);
 
 // One button of a segmented choice (the selected one in the theme colour, the others grey). True when an unselected,
 // enabled segment was pressed. Used by the lobby connection rows and the mode switch of the Archipelia page.

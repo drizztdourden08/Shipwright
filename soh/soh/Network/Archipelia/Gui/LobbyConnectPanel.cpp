@@ -11,11 +11,13 @@
 #include <ship/window/Window.h>
 #include <ship/window/gui/Gui.h>
 
+#include "soh/Network/Archipelia/Gui/GuiText.h"
 #include "soh/Network/Archipelia/Gui/ErrorTexts.h"
 #include "soh/Network/Archipelia/Gui/LobbySummary.h"
 #include "soh/Network/Archipelia/Lobby/LobbyBrowser.h"
 #include "soh/Network/Archipelia/Lobby/LobbyCVars.h"
 #include "soh/Network/Archipelia/Lobby/LobbyDiscovery.h"
+#include "soh/Network/Archipelia/Lobby/LobbyMode.h"
 #include "soh/Network/Archipelia/Options/OptionsCVars.h"
 #include "soh/SohGui/SohGui.hpp"
 #include "soh/SohGui/UIWidgets.hpp"
@@ -152,28 +154,49 @@ void FollowPick(const std::vector<ServerListing>& listings) {
 
 void DrawListing(const ServerListing& listing) {
     const std::string title = listing.serverName.empty() ? listing.address : listing.serverName;
+    ImGui::PushTextWrapPos(0.0f);
     ImGui::TextUnformatted(title.c_str());
-    ImGui::SameLine();
-    ImGui::TextDisabled("%s", listing.address.c_str());
+    ImGui::PopTextWrapPos();
+    // The address follows the name when both fit on the line, else it goes below.
+    if (ImGui::CalcTextSize(title.c_str()).x + ImGui::GetStyle().ItemSpacing.x +
+            ImGui::CalcTextSize(listing.address.c_str()).x <= ImGui::GetContentRegionAvail().x) {
+        ImGui::SameLine();
+    }
+    WrappedDisabled("%s", listing.address.c_str());
     ImGui::Indent();
     if (listing.state == ServerListing::State::Waiting) {
-        ImGui::TextColored(kYellow, "Looking for lobbies...");
+        WrappedColored(kYellow, "Looking for lobbies...");
     } else if (listing.state == ServerListing::State::Failed) {
         ImGui::PushTextWrapPos(0.0f);
         // A server that is simply not running (Local) is not an error worth red; the text says what to do.
-        ImGui::TextColored(kRed, "%s", LobbyErrorText(listing.failure).c_str());
+        WrappedColored(kRed, "%s", LobbyErrorText(listing.failure).c_str());
         ImGui::PopTextWrapPos();
     } else if (listing.lobbies.empty()) {
-        ImGui::TextDisabled("No lobby on this server yet.");
+        WrappedDisabled("No lobby on this server yet.");
     }
     int index = 0;
     for (const BrowsedLobby& lobby : listing.lobbies) {
         ImGui::PushID(index++);
         const bool selected = sPick.address == listing.address && sPick.token == lobby.joinToken;
         const ImGuiSelectableFlags flags = lobby.joinable ? 0 : ImGuiSelectableFlags_Disabled;
-        if (ImGui::Selectable((RowText(lobby) + "##ApLobbyRow").c_str(), selected, flags)) {
+        // The text wraps inside the column: the row is a Selectable as tall as the wrapped text, with the text on top.
+        const std::string text = RowText(lobby);
+        const float wrap = ImGui::GetContentRegionAvail().x;
+        const ImVec2 textSize = ImGui::CalcTextSize(text.c_str(), nullptr, false, wrap);
+        const ImVec2 rowStart = ImGui::GetCursorPos();
+        if (ImGui::Selectable("##ApLobbyRow", selected, flags, ImVec2(0, textSize.y))) {
             sPick = { listing.address, lobby.joinToken, lobby.name };
         }
+        const ImVec2 rowEnd = ImGui::GetCursorPos();
+        ImGui::SetCursorPos(rowStart);
+        ImGui::PushTextWrapPos(rowStart.x + wrap);
+        if (lobby.joinable) {
+            ImGui::TextUnformatted(text.c_str());
+        } else {
+            ImGui::TextDisabled("%s", text.c_str());
+        }
+        ImGui::PopTextWrapPos();
+        ImGui::SetCursorPos(rowEnd);
         ImGui::PopID();
     }
     ImGui::Unindent();
@@ -209,13 +232,13 @@ void DrawAutoList(int location) {
     }
     if (browser.Loading()) {
         ImGui::SameLine();
-        ImGui::TextColored(kYellow, "Refreshing...");
+        WrappedColored(kYellow, "Refreshing...");
     }
 
     const std::string scanError = location == kLan ? discovery.Error() : std::string();
     if (!scanError.empty()) {
         ImGui::PushTextWrapPos(0.0f);
-        ImGui::TextColored(kRed, "%s", scanError.c_str());
+        WrappedColored(kRed, "%s", scanError.c_str());
         ImGui::PopTextWrapPos();
     }
 
@@ -223,7 +246,7 @@ void DrawAutoList(int location) {
     FollowPick(listings);
     if (listings.empty() && scanError.empty()) {
         ImGui::PushTextWrapPos(0.0f);
-        ImGui::TextDisabled("No Archipelia server heard on this network yet. Check the host's server runs here, or "
+        WrappedDisabled("No Archipelia server heard on this network yet. Check the host's server runs here, or "
                             "use Manual.");
         ImGui::PopTextWrapPos();
     }
@@ -274,7 +297,7 @@ void DrawManual(int location, FieldState& code, ManualFields& manual) {
 void DrawLobbyLine(const LobbyCheck& check) {
     switch (check.state) {
         case LobbyCheck::State::Checking:
-            ImGui::TextColored(kYellow, "Checking the lobby...");
+            WrappedColored(kYellow, "Checking the lobby...");
             break;
         case LobbyCheck::State::Ok: {
             const Lobby::InfoReply& info = check.info;
@@ -284,16 +307,16 @@ void DrawLobbyLine(const LobbyCheck& check) {
             }
             text += info.admission == "host-approval" ? "   host approval" : "   open";
             ImGui::PushTextWrapPos(0.0f);
-            ImGui::TextColored(info.joinable ? kGreen : kRed, "%s", text.c_str());
+            WrappedColored(info.joinable ? kGreen : kRed, "%s", text.c_str());
             if (!info.joinable) {
-                ImGui::TextColored(kRed, "This lobby is not open to join right now.");
+                WrappedColored(kRed, "This lobby is not open to join right now.");
             }
             ImGui::PopTextWrapPos();
             break;
         }
         case LobbyCheck::State::Failed:
             ImGui::PushTextWrapPos(0.0f);
-            ImGui::TextColored(kRed, "%s", LobbyErrorText(check.failure).c_str());
+            WrappedColored(kRed, "%s", LobbyErrorText(check.failure).c_str());
             ImGui::PopTextWrapPos();
             break;
         case LobbyCheck::State::Idle:
@@ -343,7 +366,7 @@ bool SegmentButton(const char* label, bool selected, bool disabled, const char* 
     return Button(label, options) && !selected;
 }
 
-LobbyChoice DrawLobbyConnect(bool active) {
+LobbyChoice DrawLobbyConnect(bool active, const Lobby::LobbyView& view) {
     static FieldState sCode;
     static FieldState sSlot;
     static ManualFields sManual;
@@ -427,6 +450,17 @@ LobbyChoice DrawLobbyConnect(bool active) {
     }
 
     if (active) {
+        // The live session decides what is shown (it may have been started without this page: the autotest), never the draft.
+        const Lobby::LobbyMode::JoinTarget target = Lobby::LobbyMode::CurrentTarget();
+        choice.address = target.address;
+        choice.lobby = target.lobby;
+        if (!view.lobbyName.empty()) {
+            choice.lobbyLabel = view.lobbyName;
+        } else if (!target.lobby.code.empty()) {
+            choice.lobbyLabel = target.lobby.code;
+        } else {
+            choice.lobbyLabel = target.lobby.ByToken() ? "joined by link" : std::string(); // never print the token
+        }
         DrawSessionValues(choice.address, choice.lobbyLabel, choice.name);
     } else {
         // Check the lobby: its name, seats and whether it is open. Only with an address and a usable code or token.
@@ -436,7 +470,7 @@ LobbyChoice DrawLobbyConnect(bool active) {
         if (known) {
             DrawLobbyLine(check);
         } else if (mode == kAuto) {
-            ImGui::TextDisabled("Pick a lobby from the list.");
+            WrappedDisabled("Pick a lobby from the list.");
         }
         const std::string seatFor = choice.address + "|" + choice.lobby.code + "|" + choice.lobby.joinToken;
         if (seatFor != sSeatFor) {

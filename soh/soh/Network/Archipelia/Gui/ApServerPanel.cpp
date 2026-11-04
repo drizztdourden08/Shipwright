@@ -10,6 +10,7 @@
 #include "soh/Network/Archipelia/Archipelago/ApClient.h"
 #include "soh/Network/Archipelia/Archipelago/ApFileSelect.h"
 #include "soh/Network/Archipelia/ArchipeliaService.h"
+#include "soh/Network/Archipelia/Gui/GuiText.h"
 #include "soh/Network/Archipelia/Gui/ApConsoleWindow.h"
 #include "soh/Network/Archipelia/Gui/ApHintWindow.h"
 #include "soh/Network/Archipelia/Gui/ApStatusOverlay.h"
@@ -64,36 +65,36 @@ bool DrawField(const char* label, const char* id, FieldState& field, bool secret
 void DrawStatusLine(ArchipeliaService& service) {
     const ApClient& client = ApClient::GetInstance();
     ImGui::AlignTextToFramePadding();
-    ImGui::TextDisabled("Connection");
+    WrappedDisabled("Connection");
     ImGui::SameLine();
     switch (service.GetStatus()) {
         case Status::Connecting:
-            ImGui::TextColored(kYellow, "connecting...");
+            WrappedColored(kYellow, "connecting...");
             break;
         case Status::Connected:
             if (client.IsSnapshotReady()) {
-                ImGui::TextColored(kGreen, "connected");
-                ImGui::TextDisabled("as %s (team %d, slot %d)", client.GetSnapshot().slotName.c_str(), client.GetTeam(),
+                WrappedColored(kGreen, "connected");
+                WrappedDisabled("as %s (team %d, slot %d)", client.GetSnapshot().slotName.c_str(), client.GetTeam(),
                                     client.GetSlot());
             } else {
-                ImGui::TextColored(kGreen, "connected");
+                WrappedColored(kGreen, "connected");
                 ImGui::SameLine();
-                ImGui::TextDisabled("loading room data...");
+                WrappedDisabled("loading room data...");
             }
             break;
         case Status::Failed: {
             const std::string error = service.GetLastError();
-            ImGui::TextColored(kRed, "connection failed");
+            WrappedColored(kRed, "connection failed");
             if (!error.empty()) {
                 ImGui::PushTextWrapPos(0.0f);
-                ImGui::TextColored(kRed, "%s", error.c_str());
+                WrappedColored(kRed, "%s", error.c_str());
                 ImGui::PopTextWrapPos();
             }
             break;
         }
         case Status::Disconnected:
         default:
-            ImGui::TextDisabled("not connected");
+            WrappedDisabled("not connected");
             break;
     }
 }
@@ -102,9 +103,9 @@ void DrawStatusLine(ArchipeliaService& service) {
 void DrawBoundLine() {
     ImGui::AlignTextToFramePadding();
     if (ApSave::IsBound()) {
-        ImGui::TextColored(kGreen, "Bound to save File %d (this slot only)", static_cast<int>(gSaveContext.fileNum) + 1);
+        WrappedColored(kGreen, "Bound to save File %d (this slot only)", static_cast<int>(gSaveContext.fileNum) + 1);
     } else {
-        ImGui::TextDisabled("Not bound to a save file");
+        WrappedDisabled("Not bound to a save file");
     }
 }
 
@@ -157,7 +158,7 @@ void DrawSeedBanner() {
         return;
     }
     if (GameInteractor::IsSaveLoaded()) {
-        ImGui::TextDisabled("Return to the file select screen to prepare a new seed.");
+        WrappedDisabled("Return to the file select screen to prepare a new seed.");
         return;
     }
     const char* label = pending ? "Prepare seed again##ApPrepareSeed" : "Prepare seed##ApPrepareSeed";
@@ -172,7 +173,7 @@ void DrawSeedBanner() {
     }
     if (!sBuildError.empty()) {
         ImGui::PushTextWrapPos(0.0f);
-        ImGui::TextColored(kRed, "%s", sBuildError.c_str());
+        WrappedColored(kRed, "%s", sBuildError.c_str());
         ImGui::PopTextWrapPos();
     }
 }

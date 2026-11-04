@@ -131,7 +131,8 @@ const readToken = async (dataDir) => {
 };
 
 // Creates an open-admission lobby on engine 0.6.7 for the allowed games and returns { id, code }.
-export const createLobby = async (admin, { engine, roomPort, name = 'Autotest', allowedGames = ['Ship of Harkinian'] }) => {
+// `listed`: show the lobby on the network (options.listed), so lobby.browse lists it and it has a join token.
+export const createLobby = async (admin, { engine, roomPort, name = 'Autotest', allowedGames = ['Ship of Harkinian'], listed = false }) => {
   const lobby = await admin.call('lobby.create', {
     name,
     engine,
@@ -139,6 +140,7 @@ export const createLobby = async (admin, { engine, roomPort, name = 'Autotest', 
       admission: 'open',
       allowUnlisted: true,
       allowedGames,
+      listed,
       room: { kind: 'local', port: roomPort },
     },
   });

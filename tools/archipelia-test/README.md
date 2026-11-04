@@ -8,7 +8,7 @@ described in `docs/archipelia/AUTOTEST.md` (config, `result.json`, `command.json
 ```text
 node tools/archipelia-test/e2e.mjs --mode lobby|server --build X:/archipelia-soh/x64/Release --work <scratch dir>
      [--item "Progressive Hookshot"] [--timeout 600] [--no-second-game] [--no-extras] [--captures <dir>]
-     [--file-select direct|human] [--import-yaml <player YAML>]
+     [--file-select direct|human] [--import-yaml <player YAML>] [--lobby-auto]
 ```
 
 Exit code 0 is PASS, 1 is FAIL. Nothing appears on the user's screen and no process is left running.
@@ -84,10 +84,16 @@ Both can be combined. The checks live in `proofs.mjs`.
 
 Screenshots of SoH's Archipelia UI without anyone's desktop: SoH grabs its own rendered frame (DirectX 11 back buffer,
 read inside an ImGui draw callback; see `docs/archipelia/AUTOTEST.md`, Captures) and writes PNGs. The run folder's
-config gets a 1280x800 window and multi-viewports off (so no Archipelia window leaves the game window).
+config gets a 1280x800 window and multi-viewports off (so no Archipelia window leaves the game window), and `holdJoin`: SoH
+applies the options, then waits for the harness's `join` command, so the first pictures show the Connect column before any join.
+In lobby mode the headless server then listens on port 38290 (the port the Lobby page's Local list browses) and the lobby is
+shown on the network (`options.listed`), so the Auto list holds it.
 
 | File | When | Page |
 |---|---|---|
+| `setup-auto.png` | lobby mode, before the join | menu, Connect column: Lobby on Local + Auto, after a browse, with the test lobby in the list |
+| `setup-manual.png` | lobby mode, before the join | the same on Manual: address and lobby code fields |
+| `setup-server.png` | server mode, before the join | menu, Connect column of Server mode with empty fields |
 | `options.png` | the join has started | menu, the Archipelia page (the options column with the YAML preview) |
 | `lobby-pending.png` (or `lobby-ready.png`) | lobby mode, the join reported, before the host consents | menu, the Archipelia page in lobby mode |
 | `lobby-started.png` / `server.png` | after the item arrived and a `/hint <slot> <item>` room command | menu, the Archipelia page after Started / in server mode, connected |
@@ -109,6 +115,7 @@ Admin messages used (all `{type, seq, ...}` on `/archipelia/admin`): `admin.hell
 | `--timeout` | `600` seconds, for the whole run |
 | `--second-game` / `--no-second-game` | on in lobby mode, not available in server mode |
 | `--extras` / `--no-extras` | on: check out, DeathLink in and out, goal after the item |
+| `--lobby-auto` | off (lobby mode): SoH joins the first joinable lobby of the server's list (`lobby.auto: true`) instead of by the code; the lobby is shown on the network and the server uses port 38290 |
 | `--captures <dir>` | off: PNG screenshots of the Archipelia pages into `<dir>` (see below) |
 | `--file-select direct\|human` | `direct`: the calls File Select ends in; `human`: controller presses only (see Proofs) |
 | `--import-yaml <file>` | off: a player YAML imported into the Options state before the join (see Proofs) |

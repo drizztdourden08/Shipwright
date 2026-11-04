@@ -55,7 +55,7 @@ static void DrawLockedBanner() {
     ImGui::GetWindowDrawList()->AddRectFilled(start, ImVec2(start.x + width, start.y + ImGui::GetFrameHeight()),
                                               IM_COL32(150, 110, 0, 70), 4.0f);
     ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(kYellow, " Locked while you are in a lobby/room.");
+    WrappedColored(kYellow, " Locked while you are in a lobby/room.");
     ImGui::Spacing();
 }
 
@@ -189,7 +189,7 @@ static void DrawPreview(OptionsState& state) {
 }
 
 static void DrawSchemaMissing(OptionsState& state) {
-    ImGui::TextColored(kRed, "The Archipelia options are not available.");
+    WrappedColored(kRed, "The Archipelia options are not available.");
     ImGui::TextWrapped("%s", state.LoadError().c_str());
     if (ToolbarButton("Try again")) {
         state.Reload();
