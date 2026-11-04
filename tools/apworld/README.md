@@ -160,8 +160,27 @@ naming rule the kit's `parseApworldIndex` checks:
 
 Like the kit's `buildApworldSet`, the script writes each `file` and `oot_soh.apworld`, a copy of the newest
 build. The manifest only names the bundles, it holds no digest of them, so it is complete when the script
-finishes. It does not write `archipelia.json`, the other kit manifest (the listing manifest of a world
-repository); this repo ships a client, not a world listing.
+finishes. The script also writes `archipelia.json`, the kit's release manifest (see "Release entry" below).
+
+### Release entry
+
+A release is listed in Archipelia (with an Ocarina of Time thumbnail) by three files, the kit's standard names:
+
+| File | Source |
+| --- | --- |
+| `archipelia.json` | written by `build-apworld.mjs`: the builds index fields plus `format: 1`, `direct: true` and `kit: "0.3.0"`, in the kit's key order; `playerFile` is left out because the world's YAML has no `pre_rolled` block, so the default `options` applies; at most 64 KB |
+| `archipelia-thumbnail.png` | `--thumbnail`, default `release-assets/archipelia-thumbnail.png` (512x512, made from `release-assets/ocarina-of-time.svg` by `node tools/apworld/make-thumbnail.mjs`); a square PNG or WebP, at most 1024 px and 1 MB, not an animated WebP |
+| `archipelia-description.md` | `--description`, default `release-assets/archipelia-description.md`; UTF-8, at most 64 KB |
+
+The script checks the thumbnail and the description the way the kit does; on any problem it exits 1, lists every
+problem and writes nothing. The workflow attests `archipelia.json` as well and saves its bundle as
+`archipelia.json.sigstore.json`. Archipelia reads only the newest stable release, so the workflow marks a release
+a prerelease only when the tag contains a `-` (for example `v0.2.0-rc.1`).
+
+The repository also needs the GitHub topics `archipelia-world` and `archipelia-direct`; they are set at the daily
+sync, not by the build.
+
+Test: `node --test tools/apworld/build-apworld.test.mjs`.
 
 ### Release and attestation
 

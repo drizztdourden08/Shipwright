@@ -42,6 +42,11 @@
 // Defaults: --out <repo>/build/archipelia-apworld, --lock tools/apworld/apworld.lock.json next to this file,
 // --app-version dev (the release workflow passes the tag without its "v").
 // Output: <out>/<module>.apworld, <out>/<module>-ap<version>.apworld for each build and <out>/<module>.apworld.json.
+// The Archipelia release entry goes there too: archipelia.json (the kit's release manifest, direct: true, no
+// playerFile), archipelia-thumbnail.png (or .webp) and archipelia-description.md, copied from --thumbnail and
+// --description (defaults: release-assets/archipelia-thumbnail.png and archipelia-description.md). The thumbnail
+// must be a square PNG or WebP of at most 1024 px and 1 MB, not animated; the description UTF-8 and at most 64 KB.
+// On any problem the script exits 1, lists every problem and writes nothing.
 // One JSON line goes to stdout: { file, module, sha256, size, commit, manifest, builds, files, manifestFile, ignored }.
 // When GITHUB_OUTPUT is set, sha256, size, file and manifestFile are appended to it.
 
@@ -75,11 +80,12 @@ const fail = (message) => {
 };
 
 const parseArgs = (argv) => {
-  const options = { out: join(REPO_ROOT, 'build', 'archipelia-apworld'), lock: join(HERE, 'apworld.lock.json'), source: null, appVersion: 'dev' };
+  const options = { out: join(REPO_ROOT, 'build', 'archipelia-apworld'), lock: join(HERE, 'apworld.lock.json'), source: null, appVersion: 'dev',
+    thumbnail: join(REPO_ROOT, 'release-assets', 'archipelia-thumbnail.png'), description: join(REPO_ROOT, 'release-assets', 'archipelia-description.md') };
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
     const value = argv[index + 1];
-    if (flag === '--out' || flag === '--lock' || flag === '--source') {
+    if (flag === '--out' || flag === '--lock' || flag === '--source' || flag === '--thumbnail' || flag === '--description') {
       if (value === undefined) fail(`${flag} needs a value.`);
       options[flag.slice(2)] = resolve(value);
       index += 1;
@@ -88,10 +94,94 @@ const parseArgs = (argv) => {
       options.appVersion = value.trim();
       index += 1;
     } else {
-      fail(`Unknown argument "${flag}". Usage: build-apworld.mjs [--out <dir>] [--lock <file>] [--source <worlds/oot_soh folder>] [--app-version <text>]`);
+      fail(`Unknown argument "${flag}". Usage: build-apworld.mjs [--out <dir>] [--lock <file>] [--source <worlds/oot_soh folder>] [--app-version <text>] [--thumbnail <png|webp>] [--description <md>]`);
     }
   }
   return options;
+};
+
+// The release files of the Archipelia client-kit (release.constants.ts, inspectThumbnail, checkDescription).
+const RELEASE_FORMAT = 1;
+const KIT_VERSION = '0.3.0';
+const THUMBNAIL_BASE_NAME = 'archipelia-thumbnail';
+const DESCRIPTION_NAME = 'archipelia-description.md';
+const RELEASE_MANIFEST_NAME = 'archipelia.json';
+const MAX_RELEASE_MANIFEST_BYTES = 64 * 1024;
+const MAX_THUMBNAIL_BYTES = 1024 * 1024;
+const MAX_THUMBNAIL_SIDE = 1024;
+const MAX_DESCRIPTION_BYTES = 64 * 1024;
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+// Returns { problems, extension }: the thumbnail's problems, found from its first bytes only (no decoder).
+const inspectThumbnail = (bytes) => {
+  const problems = [];
+  let width = 0;
+  let height = 0;
+  let extension = null;
+  if (bytes.length >= 24 && bytes.subarray(0, 8).equals(PNG_SIGNATURE) && bytes.toString('ascii', 12, 16) === 'IHDR') {
+    extension = 'png';
+    width = bytes.readUInt32BE(16);
+    height = bytes.readUInt32BE(20);
+  } else if (bytes.length >= 30 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP') {
+    extension = 'webp';
+    const kind = bytes.toString('ascii', 12, 16);
+    if (kind === 'VP8X') {
+      width = 1 + bytes.readUIntLE(24, 3);
+      height = 1 + bytes.readUIntLE(27, 3);
+      if (bytes[20] & 0x02) problems.push('the thumbnail is an animated WebP.');
+    } else if (kind === 'VP8L') {
+      const bits = bytes.readUInt32LE(21);
+      width = 1 + (bits & 0x3fff);
+      height = 1 + ((bits >>> 14) & 0x3fff);
+    } else if (kind === 'VP8 ') {
+      width = bytes.readUInt16LE(26) & 0x3fff;
+      height = bytes.readUInt16LE(28) & 0x3fff;
+    } else {
+      problems.push('the thumbnail is a WebP of an unknown kind.');
+    }
+  } else {
+    problems.push('the thumbnail is neither a PNG nor a WebP.');
+  }
+  if (width > 0) {
+    if (width !== height) problems.push(`the thumbnail must be square, it is ${width}x${height}.`);
+    if (width > MAX_THUMBNAIL_SIDE || height > MAX_THUMBNAIL_SIDE) problems.push(`the thumbnail is ${width}x${height}, above ${MAX_THUMBNAIL_SIDE}x${MAX_THUMBNAIL_SIDE}.`);
+  }
+  if (bytes.length > MAX_THUMBNAIL_BYTES) problems.push(`the thumbnail is ${bytes.length} bytes, above ${MAX_THUMBNAIL_BYTES}.`);
+  return { problems, extension };
+};
+
+const inspectDescription = (bytes) => {
+  const problems = [];
+  if (bytes.length > MAX_DESCRIPTION_BYTES) problems.push(`the description is ${bytes.length} bytes, above ${MAX_DESCRIPTION_BYTES}.`);
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    problems.push('the description is not valid UTF-8.');
+  }
+  return problems;
+};
+
+// Reads and checks the thumbnail and the description. Every problem is collected; nothing is written here.
+const prepareReleaseFiles = (options) => {
+  const problems = [];
+  const read = (path, label) => {
+    if (!existsSync(path)) {
+      problems.push(`${label} file ${path} does not exist.`);
+      return null;
+    }
+    return readFileSync(path);
+  };
+  const thumbnail = read(options.thumbnail, 'thumbnail');
+  const description = read(options.description, 'description');
+  let thumbnailName = THUMBNAIL_BASE_NAME;
+  if (thumbnail !== null) {
+    const inspected = inspectThumbnail(thumbnail);
+    problems.push(...inspected.problems);
+    if (inspected.extension !== null) thumbnailName = `${THUMBNAIL_BASE_NAME}.${inspected.extension}`;
+  }
+  if (description !== null) problems.push(...inspectDescription(description));
+  if (problems.length > 0) fail(`The release files are refused:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`);
+  return { thumbnail, thumbnailName, description };
 };
 
 const readLock = (lockPath) => {
@@ -440,6 +530,7 @@ const zipStored = (entries) => {
 const main = () => {
   const options = parseArgs(process.argv.slice(2));
   const lock = readLock(options.lock);
+  const releaseFiles = prepareReleaseFiles(options); // refuses before anything is written
   const scratch = mkdtempSync(join(tmpdir(), 'oot-soh-apworld-'));
   try {
     let world;
@@ -504,7 +595,27 @@ const main = () => {
       builds,
     };
 
+    // The release manifest of the client-kit (buildReleaseManifest, serializeReleaseManifest), in the kit's key order.
+    // playerFile is left out: the world's YAML has no pre_rolled block, so the default "options" applies.
+    const releaseManifest = {
+      format: RELEASE_FORMAT,
+      game: lock.game,
+      module: lock.module,
+      worldVersion: lock.worldVersion,
+      minimumAp: lock.minimumApVersion,
+      ...(lock.maximumApVersion ? { maximumAp: lock.maximumApVersion } : {}),
+      direct: true,
+      kit: KIT_VERSION,
+      appVersion: options.appVersion,
+      builds,
+    };
+    const releaseManifestText = `${JSON.stringify(releaseManifest, null, 2)}\n`;
+    if (Buffer.byteLength(releaseManifestText) > MAX_RELEASE_MANIFEST_BYTES) fail(`${RELEASE_MANIFEST_NAME} is above ${MAX_RELEASE_MANIFEST_BYTES} bytes.`);
+
     mkdirSync(options.out, { recursive: true });
+    writeFileSync(join(options.out, RELEASE_MANIFEST_NAME), releaseManifestText, 'utf8');
+    writeFileSync(join(options.out, releaseFiles.thumbnailName), releaseFiles.thumbnail);
+    writeFileSync(join(options.out, DESCRIPTION_NAME), releaseFiles.description);
     const files = [latest, ...builds.map((build) => build.file)];
     for (const name of files) writeFileSync(join(options.out, name), bytes);
     writeFileSync(join(options.out, manifestName), `${JSON.stringify(buildsManifest, null, 2)}\n`, 'utf8');
@@ -517,7 +628,8 @@ const main = () => {
       commit: lock.commit,
       manifest,
       builds,
-      files: [...files, manifestName].map((name) => join(options.out, name)),
+      files: [...files, manifestName, RELEASE_MANIFEST_NAME, releaseFiles.thumbnailName, DESCRIPTION_NAME].map((name) => join(options.out, name)),
+      releaseManifest,
       manifestFile: join(options.out, manifestName),
       ignored,
     };
