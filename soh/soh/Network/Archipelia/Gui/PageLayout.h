@@ -43,12 +43,20 @@ inline float ActionButtonWidth() {
     return ImGui::GetFontSize() * 10.0f;
 }
 
-inline bool BeginActionLine(const char* id) {
+// The "Back" button left of the action button on the Join lobby / Connect step.
+inline float BackButtonWidth() {
+    return ImGui::GetFontSize() * 5.0f;
+}
+
+// `withBack`: the button cell also holds a Back button (DrawBackButton) before the action button.
+inline bool BeginActionLine(const char* id, bool withBack = false) {
     if (!ImGui::BeginTable(id, 2, ImGuiTableFlags_None)) {
         return false;
     }
+    const float buttons =
+        ActionButtonWidth() + (withBack ? BackButtonWidth() + ImGui::GetStyle().ItemSpacing.x : 0.0f);
     ImGui::TableSetupColumn("##status", ImGuiTableColumnFlags_WidthStretch);
-    ImGui::TableSetupColumn("##action", ImGuiTableColumnFlags_WidthFixed, ActionButtonWidth());
+    ImGui::TableSetupColumn("##action", ImGuiTableColumnFlags_WidthFixed, buttons);
     ImGui::TableNextRow();
     ImGui::TableNextColumn();
     return true;

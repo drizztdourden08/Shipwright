@@ -259,7 +259,7 @@ void DrawServerSessionStep() {
 void DrawServerAction(int step) {
     ArchipeliaService& service = ArchipeliaService::GetInstance();
     const ImVec2 buttonSize(ActionButtonWidth(), 0.0f);
-    if (!BeginActionLine("##ApServerAction")) {
+    if (!BeginActionLine("##ApServerAction", !ServerActive() && step != kStepOptions)) {
         return;
     }
     DrawStatusLine(service);
@@ -279,6 +279,10 @@ void DrawServerAction(int step) {
         ButtonOptions connect = ButtonOptions().Size(buttonSize).Color(ready ? THEME_COLOR : Colors::Gray);
         connect.disabled = !ready;
         connect.disabledTooltip = "Enter an address and a name first.";
+        if (Button("Back##ApServerBack", ButtonOptions().Size(ImVec2(BackButtonWidth(), 0.0f)).Color(Colors::DarkGray))) {
+            SetPreJoinStep(kStepOptions);
+        }
+        ImGui::SameLine();
         if (Button("Connect##ApConnect", connect)) {
             service.Connect();
         }

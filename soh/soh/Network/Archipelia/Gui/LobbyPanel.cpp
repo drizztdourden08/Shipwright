@@ -298,7 +298,7 @@ void DrawLobbyAction(int step) {
     const ImVec2 buttonSize(ActionButtonWidth(), 0.0f);
     const bool inSession = sActive || LobbyMode::HasRoom();
 
-    if (!BeginActionLine("##ApLobbyAction")) {
+    if (!BeginActionLine("##ApLobbyAction", !inSession && step != kStepOptions)) {
         return;
     }
     DrawStatusHeader(view);
@@ -334,6 +334,10 @@ void DrawLobbyAction(int step) {
         join.disabled = !ready;
         join.disabledTooltip = !sChoice.ready ? sChoice.missing : "Fix the player YAML in the Archipelago options.";
         join.tooltip = "Safe to close SoH after joining: joining again resumes this seat.";
+        if (Button("Back##ApLobbyBack", ButtonOptions().Size(ImVec2(BackButtonWidth(), 0.0f)).Color(Colors::DarkGray))) {
+            SetPreJoinStep(kStepOptions);
+        }
+        ImGui::SameLine();
         if (Button("Join lobby##ApLobbyJoin", join)) {
             Join(sChoice);
         }
