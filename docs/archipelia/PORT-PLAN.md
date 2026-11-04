@@ -1,12 +1,12 @@
 # Port plan for server mode (board item I-8)
 
-Scope: Archipelago **server mode** in our fork (SoH 9.3.1, branch `archipelia`): connect to an AP room, items in, location checks out, goal, DeathLink, scouting and shop prices, hints, per-save slot binding. Lobby mode, TrapLink/DamageLink, the file-select AP menu and custom AP models are out of scope (deferred, see the batch list).
+Scope: Archipelago **server mode** in our fork (SoH 9.3.1, branch `main`): connect to an AP room, items in, location checks out, goal, DeathLink, scouting and shop prices, hints, per-save slot binding. Lobby mode, TrapLink/DamageLink, the file-select AP menu and custom AP models are out of scope (deferred, see the batch list).
 
-Inputs: PORT-FOOTPRINT.md (the 73 + 8 + 97 files), TRANSPORT.md (apclientpp + wswrap, FetchContent, `AP_NO_SCHEMA`, OpenSSL, no `BUILD_REMOTE_CONTROL`), LICENSING.md, `community/Harkipellago` (`soh/soh/Network/Archipelago/Archipelago.cpp` is called "the client" below). Every hook and function named here was checked with grep on the `archipelia` tree (= 9.3.1). Nothing was built or run.
+Inputs: PORT-FOOTPRINT.md (the 73 + 8 + 97 files), TRANSPORT.md (apclientpp + wswrap, FetchContent, `AP_NO_SCHEMA`, OpenSSL, no `BUILD_REMOTE_CONTROL`), LICENSING.md, `community/Harkipellago` (`soh/soh/Network/Archipelago/Archipelago.cpp` is called "the client" below). Every hook and function named here was checked with grep on the `main` tree (= 9.3.1). Nothing was built or run.
 
 **Gate (LICENSING.md risk 2):** the community branch has no licence. Until jeromkiller grants permission, coders implement from this plan and the apclientpp README. They use the client only to check behaviour and must not paste code from it. The AP protocol flow (handlers, `ConnectSlot` flags `0b101`, `_read_hints_<team>_<slot>`, `oot_soh_<key>_<team>_<slot>` data storage) is protocol knowledge and is fine to reuse.
 
-**Prerequisite:** merge branch `worktree-agent-a5c23272863297d7e` (Archipelia tab: `Gui/ArchipeliaMenu.*`, `ArchipeliaService.*`, 2 lines in `SohGui/SohMenu.cpp`) into `archipelia` before batch B1.
+**Prerequisite:** merge branch `worktree-agent-a5c23272863297d7e` (Archipelia tab: `Gui/ArchipeliaMenu.*`, `ArchipeliaService.*`, 2 lines in `SohGui/SohMenu.cpp`) into `main` before batch B1.
 
 ## 0. Design in one paragraph
 

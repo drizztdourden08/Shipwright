@@ -1,6 +1,6 @@
 # Network stack for the two Archipelago clients (board item I-5)
 
-Scope: pick the network stack for (a) the ported community Archipelago client (apclientpp) and (b) the new Archipelia lobby client (lobby protocol v1), both inside SoH 9.3.1 (branch `archipelia`).
+Scope: pick the network stack for (a) the ported community Archipelago client (apclientpp) and (b) the new Archipelia lobby client (lobby protocol v1), both inside SoH 9.3.1 (branch `main`).
 
 Sources read: `community/Harkipellago` (jeromkiller/Shipwright_archipellago), `9.3.1`, `libultraship` at `da6daf1a` and `torch` at `2ab12fe9` (the gitlinks of this tree), `X:/archipelia/packages/lobby-protocol/README.md`, and the upstream READMEs/headers of apclientpp (`7f33a38`) and wswrap (`d0505e0`, files `wswrap.hpp` and `wswrap_websocketpp.hpp`) fetched read-only. Nothing was built or run.
 

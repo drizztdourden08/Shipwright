@@ -40,7 +40,7 @@
 // Usage:
 //   node tools/apworld/build-apworld.mjs [--out <dir>] [--lock <file>] [--source <worlds/oot_soh folder>] [--app-version <text>]
 // Defaults: --out <repo>/build/archipelia-apworld, --lock tools/apworld/apworld.lock.json next to this file,
-// --app-version dev (the release workflow passes the tag without "archipelia-v").
+// --app-version dev (the release workflow passes the tag without its "v").
 // Output: <out>/<module>.apworld, <out>/<module>-ap<version>.apworld for each build and <out>/<module>.apworld.json.
 // One JSON line goes to stdout: { file, module, sha256, size, commit, manifest, builds, files, manifestFile, ignored }.
 // When GITHUB_OUTPUT is set, sha256, size, file and manifestFile are appended to it.

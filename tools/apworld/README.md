@@ -74,7 +74,7 @@ build and the builds manifest `oot_soh.apworld.json`. One JSON line on stdout gi
 `size`, `commit`, the `manifest`, the `builds`, `files`, `manifestFile` and the `ignored` files.
 `--source` packs a folder you already have (it must be at the pinned commit when it is a git
 checkout). `--app-version` is the client version written to the builds manifest (default `dev`; the
-release workflow passes the tag without `archipelia-v`). The default `--out` is
+release workflow passes the tag without its `v`). The default `--out` is
 `build/archipelia-apworld`, which git ignores and CMake reads.
 
 The script has the same shape as the Archipelia client-kit's `buildApworld` (one `oot_soh/` folder, the
@@ -153,7 +153,7 @@ naming rule the kit's `parseApworldIndex` checks:
 | --- | --- |
 | `game`, `worldVersion` | lock `game`, `worldVersion` |
 | `module` | the last part of the lock `path` (`oot_soh`) |
-| `appVersion` | `--app-version` (the release tag without `archipelia-v`) |
+| `appVersion` | `--app-version` (the release tag without its `v`) |
 | `minimumAp` | lock `minimumApVersion`; `maximumAp` is left out, like in `archipelago.json` |
 | `builds` | one per lock `archipelagoVersions`, oldest first; `file` is `oot_soh-ap<version>.apworld`, `bundle` is `<file>.sigstore.json` |
 | `sha256`, `size` | of the apworld; every build has the same bytes, since the world does not change between Archipelago versions |
@@ -165,7 +165,7 @@ repository); this repo ships a client, not a world listing.
 
 ### Release and attestation
 
-The `build-apworld` job of `.github/workflows/archipelia-release.yml` runs the script (with the tag as
+The `build-apworld` job of `.github/workflows/release.yml` runs the script (with the tag as
 `--app-version`), attests `oot_soh.apworld` with `actions/attest-build-provenance@v3` (a bundle that covers
 only that file), and copies the bundle to `oot_soh.apworld.sigstore.json` and to every bundle name the
 manifest lists. The copies share the apworld's sha256, so one attestation covers all of them. The
@@ -194,5 +194,5 @@ and sends the parsed JSON as `worlds[].proof` = `{ "method": "github-attestation
 The lobby checks the bundle against its Sigstore trusted root, the repo and workflow in the registry
 entry, and that the in-toto subject digest equals the apworld's SHA-256. For that, the Archipelia
 `registry/registry.json` needs a client entry for this repo with workflow
-`.github/workflows/archipelia-release.yml` and `refs` that match the tags the release is signed from
-(`refs/tags/archipelia-v...`; check whether the registry accepts a pattern or needs each tag).
+`.github/workflows/release.yml` and `refs` that match the tags the release is signed from
+(`refs/tags/v...`; check whether the registry accepts a pattern or needs each tag).

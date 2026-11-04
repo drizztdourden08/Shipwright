@@ -1,6 +1,6 @@
 # Licensing review (board item I-4)
 
-Date of review: 2026-11-03. Sources: files in this fork (9.3.1, branch `archipelia`), the
+Date of review: 2026-11-03. Sources: files in this fork (9.3.1, branch `main`), the
 `community/Harkipellago` branch (jeromkiller/Shipwright_archipellago) via `git show`/`git ls-tree`,
 and read-only fetches of GitHub raw files and the GitHub repo API. This is an engineering reading of the
 licence texts, not legal advice. Note: in this worktree the `libultraship/` and `torch/` submodules are

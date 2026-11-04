@@ -1,4 +1,4 @@
-name: archipelia-release
+name: release
 
 # Fork-only release pipeline. Build steps are copied from upstream's
 # generate-builds.yml (toolchain setup, caches, cmake/cpack commands).
@@ -6,7 +6,7 @@ name: archipelia-release
 on:
   push:
     tags:
-      - 'archipelia-v*'
+      - 'v*'
   workflow_dispatch:
 
 concurrency:
@@ -19,7 +19,7 @@ permissions:
 jobs:
 
   generate-soh-otr:
-    if: github.repository == 'drizztdourden08/archipelia-soh'
+    if: github.repository == 'drizztdourden08/Shipwright'
     runs-on: ubuntu-22.04
     steps:
     - name: Git Checkout
@@ -61,7 +61,7 @@ jobs:
     # manifest oot_soh.apworld.json go into both game packages (archipelia/ next to the game, installed by
     # Archipelia.cmake); every file of the job goes into the release. The lobby checks the bundle against the sha256
     # of the apworld, see tools/apworld/README.md.
-    if: github.repository == 'drizztdourden08/archipelia-soh'
+    if: github.repository == 'drizztdourden08/Shipwright'
     runs-on: ubuntu-22.04
     permissions:
       contents: read
@@ -78,8 +78,8 @@ jobs:
       run: |
         # The client-kit builds manifest (oot_soh.apworld.json) lists one file per Archipelago version, named
         # oot_soh-ap<version>.apworld, all with the bytes of oot_soh.apworld. appVersion is the tag without its prefix.
-        if [[ "$GITHUB_REF_NAME" == archipelia-v* ]]; then
-          app_version="${GITHUB_REF_NAME#archipelia-v}"
+        if [[ "$GITHUB_REF_NAME" == v* ]]; then
+          app_version="${GITHUB_REF_NAME#v}"
         else
           app_version="dev-${GITHUB_SHA::7}"
         fi
@@ -110,7 +110,7 @@ jobs:
         retention-days: 3
 
   build-linux:
-    if: github.repository == 'drizztdourden08/archipelia-soh'
+    if: github.repository == 'drizztdourden08/Shipwright'
     needs: [generate-soh-otr, build-apworld]
     runs-on: ubuntu-22.04
     steps:
@@ -211,7 +211,7 @@ jobs:
         path: deps
 
   build-windows:
-    if: github.repository == 'drizztdourden08/archipelia-soh'
+    if: github.repository == 'drizztdourden08/Shipwright'
     needs: [generate-soh-otr, build-apworld]
     runs-on: windows-latest
     steps:
@@ -280,7 +280,7 @@ jobs:
         path: vcpkg
 
   release:
-    if: github.repository == 'drizztdourden08/archipelia-soh'
+    if: github.repository == 'drizztdourden08/Shipwright'
     needs: [build-linux, build-windows]
     runs-on: ubuntu-22.04
     permissions:
@@ -305,15 +305,15 @@ jobs:
         path: apworld
     - name: Name release files
       run: |
-        mv release/soh.appimage "release/archipelia-soh-linux-x64-${GITHUB_REF_NAME}.appimage"
-        mv release/soh-windows.zip "release/archipelia-soh-windows-x64-${GITHUB_REF_NAME}.zip"
+        mv release/soh.appimage "release/ship-of-harkinian-linux-x64-${GITHUB_REF_NAME}.appimage"
+        mv release/soh-windows.zip "release/ship-of-harkinian-windows-x64-${GITHUB_REF_NAME}.zip"
         ls -l release
     - name: Attest build provenance
       uses: actions/attest-build-provenance@v3
       with:
         subject-path: release/*
     - name: Publish GitHub Release
-      if: startsWith(github.ref, 'refs/tags/archipelia-v')
+      if: startsWith(github.ref, 'refs/tags/v')
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
