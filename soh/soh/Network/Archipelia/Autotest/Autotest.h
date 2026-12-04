@@ -113,7 +113,7 @@ Json BuildResult(const Config& config);
 // ---- AutotestActions.cpp
 // Commands from the harness that make the bridge do what a player would. `name` is the command ("check", "die",
 // "goal"); returns false for any other name. The work is queued and done by TickActions when the game can take it.
-bool HandleAction(const std::string& name);
+bool HandleAction(const std::string& name, const Json& command);
 // Every frame (Autotest.cpp OnFrame): puts the DeathLink tap in front of ApGameBridge's callback, runs the queued
 // actions, and watches the death state to tell a death we caused from one that came in over DeathLink.
 void TickActions();

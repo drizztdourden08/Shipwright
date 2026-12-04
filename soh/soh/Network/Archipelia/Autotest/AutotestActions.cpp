@@ -9,6 +9,9 @@
 //          them are reachable at game start: Mido's house is never locked, and the Kokiri Sword chest is in the
 //          forest itself. Several candidates because a preset can remove one (the sword chest when the sword is a
 //          starting item).
+//          {"cmd":"check","location":"<AP location name>"} collects that location instead (the same call), when the
+//          server knows it as a location of this slot and it is still missing; otherwise actionError says why.
+//          Check commands queue and are done one per frame, in order.
 //   die    Sets health to 0 once Link is free, as ApGameBridge::PollDeathIn does for a received DeathLink. The game
 //          then runs its normal death; the bridge sees the game over state and sends the DeathLink by itself.
 //          The death menu that follows (also after an incoming DeathLink) is answered by AnswerDeathMenu: No to "Save?",
@@ -23,6 +26,8 @@
 //
 // Everything runs on the game thread from OnFrame, only while the autotest is active.
 #include "Autotest.h"
+
+#include <deque>
 
 #include <libultraship/bridge/consolevariablebridge.h>
 #include <spdlog/spdlog.h>
@@ -52,11 +57,12 @@ constexpr const char* kCheckCandidates[] = { "KF Mido Top Left Chest", "KF Mido 
                                              "KF Mido Bottom Left Chest", "KF Mido Bottom Right Chest",
                                              "KF Kokiri Sword Chest" };
 
-bool sCheckPending = false;
+std::deque<std::string> sChecks; // queued check commands: a location name, or empty for the default Kokiri Forest chest
 bool sDiePending = false;
 bool sGoalPending = false;
 
-std::string sCheckName;   // the check we collected, empty until then
+std::string sCheckName;   // the check we collected last, empty until then
+std::vector<std::string> sChecksCollected; // every check we collected, in order
 std::string sActionError; // why an action could not be done, empty otherwise
 
 bool sKillOpen = false;     // we set health to 0 and the death has not started yet
@@ -94,26 +100,49 @@ bool GameReady() {
     return ApGameBridge::Impl::InGame() && gPlayState != nullptr && ApClient::GetInstance().IsSlotConnected();
 }
 
-void DoCheck() {
+// Collects `name` when the server knows it as a location of this slot and it is still missing. Sets sActionError when not
+// (`why` is filled for a named request); returns false then.
+bool Collect(const std::string& name, std::string* why) {
     const ApClient& client = ApClient::GetInstance();
     const ApSnapshot& snapshot = client.GetSnapshot();
-    for (const char* candidate : kCheckCandidates) {
-        const std::string name = candidate;
-        if (client.GetLocationId(name) < 0 || snapshot.missingLocations.count(name) == 0) {
-            continue;
+    if (client.GetLocationId(name) < 0) {
+        *why = "not a location of this slot";
+        return false;
+    }
+    if (snapshot.missingLocations.count(name) == 0) {
+        *why = "already checked";
+        return false;
+    }
+    const auto it = Rando::StaticData::locationNameToEnum.find(name);
+    if (it == Rando::StaticData::locationNameToEnum.end() || it->second == RC_UNKNOWN_CHECK) {
+        *why = "unknown to the game";
+        return false;
+    }
+    Rando::ItemLocation* location = Rando::Context::GetInstance()->GetItemLocation(it->second);
+    if (location->HasObtained()) {
+        *why = "already obtained in the game";
+        return false;
+    }
+    sCheckName = name;
+    sChecksCollected.push_back(name);
+    SPDLOG_INFO("[Archipelia] autotest: collecting the check \"{}\"", name);
+    location->SetCheckStatus(RCSHOW_COLLECTED);
+    return true;
+}
+
+void DoCheck(const std::string& requested) {
+    std::string why;
+    if (!requested.empty()) {
+        if (!Collect(requested, &why)) {
+            sActionError = "check \"" + requested + "\": " + why;
+            SPDLOG_ERROR("[Archipelia] autotest: {}", sActionError);
         }
-        const auto it = Rando::StaticData::locationNameToEnum.find(name);
-        if (it == Rando::StaticData::locationNameToEnum.end() || it->second == RC_UNKNOWN_CHECK) {
-            continue;
-        }
-        Rando::ItemLocation* location = Rando::Context::GetInstance()->GetItemLocation(it->second);
-        if (location->HasObtained()) {
-            continue;
-        }
-        sCheckName = name;
-        SPDLOG_INFO("[Archipelia] autotest: collecting the check \"{}\"", name);
-        location->SetCheckStatus(RCSHOW_COLLECTED);
         return;
+    }
+    for (const char* candidate : kCheckCandidates) {
+        if (Collect(candidate, &why)) {
+            return;
+        }
     }
     sActionError = "check: no Kokiri Forest chest is open and known to the server as a location of this slot";
     SPDLOG_ERROR("[Archipelia] autotest: {}", sActionError);
@@ -183,9 +212,9 @@ void InstallDeathMenuHook() {
     GameInteractor::Instance->RegisterGameHook<GameInteractor::OnGameStateMainStart>(AnswerDeathMenu);
 }
 
-bool HandleAction(const std::string& name) {
+bool HandleAction(const std::string& name, const Json& command) {
     if (name == "check") {
-        sCheckPending = true;
+        sChecks.push_back(command.value("location", std::string()));
     } else if (name == "die") {
         sDiePending = true;
     } else if (name == "goal") {
@@ -203,9 +232,10 @@ void TickActions() {
     if (!GameReady()) {
         return;
     }
-    if (sCheckPending && ApClient::GetInstance().GetState() == ApState::Ready) {
-        sCheckPending = false;
-        DoCheck();
+    if (!sChecks.empty() && ApClient::GetInstance().GetState() == ApState::Ready) {
+        const std::string requested = sChecks.front();
+        sChecks.pop_front();
+        DoCheck(requested);
     }
     if (sDiePending && CanKill()) {
         sDiePending = false;
@@ -223,6 +253,7 @@ void TickActions() {
 Json ActionsResult() {
     Json result = Json::object();
     result["checkCollected"] = sCheckName.empty() ? Json(nullptr) : Json(sCheckName);
+    result["checksCollected"] = sChecksCollected;
     result["deathKilled"] = sKilled;
     result["deathReceived"] = sReceived;
     result["deathApplied"] = sApplied;

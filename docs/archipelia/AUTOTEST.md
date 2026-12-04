@@ -56,7 +56,8 @@ Archipelia on this computer may keep the default port.
   "watch": { "Progressive Hookshot": { "has": true, "detail": "INV_CONTENT(ITEM_HOOKSHOT)=ITEM_HOOKSHOT" } },
   "checksSent": 0,
   "checksSentNames": [],                 // the same locations by name (sorted): sent by us, or already checked on the server
-  "checkCollected": null,                // name of the check the "check" command collected
+  "checkCollected": null,                // name of the check the "check" command collected last
+  "checksCollected": [],                 // every check the "check" command collected, in order
   "deathKilled": false,                  // a death started that the "die" command caused
   "deathReceived": false,                // a DeathLink came in from another client (the bridge callback ran)
   "deathApplied": false,                 // ...and Link's game over started because of it
@@ -96,6 +97,11 @@ only in autotest mode (`Autotest/AutotestActions.cpp`); the bridge code itself h
   server knows as a location of this slot and that is still open. All are reachable at game start: Mido's house is never
   locked and the sword chest is in the forest itself (a preset can remove one, hence the list). The result then shows
   `checkCollected` and, once sent, the name in `checksSentNames`.
+- `{"cmd": "check", "location": "<AP location name>"}` collects THAT location with the same call, when the server knows it
+  as a location of this slot (`GetLocationId(name) >= 0`) and it is still missing. An unknown name, a location of another
+  slot or one already checked sets `actionError` (`check "<name>": <reason>`). Several check commands may be queued; each is
+  done in turn and added to `checksCollected` (`checkCollected` is the last). Without `location` the behaviour above applies.
+  `tools/archipelia-test/cmd.mjs` sends it and waits for the effect.
 - `{"cmd": "die"}` sets health to 0 once Link is free (not paused, not already dying), as the bridge does for a received
   DeathLink. The game runs its normal death; the bridge sees the game over state and sends the DeathLink itself. The
   result shows `deathKilled`.
@@ -199,6 +205,13 @@ import ends the run (stage `failed`). With the harness, give no preset (`--prese
 4. Report every received item, whether it was given, and the `watchItems` state from the save context.
 5. Do the action commands (`check`, `die`, `goal`) on request and report their effect (see Commands).
 6. Capture Archipelia pages to PNG on request (see Captures).
+
+## Joining an external lobby
+
+`tools/archipelia-test/join.mjs` runs SoH against a lobby hosted elsewhere (its host consents and starts the session): lobby
+mode with `address` and `code`, no host, no second game. `timeoutSeconds` of the config is the `--timeout` (default 14400 s),
+so it is the longest session SoH allows before it fails the run; the commands above (`check` with `location`, `quit`, `say`)
+drive it through `cmd.mjs`.
 
 ## Harness flow
 

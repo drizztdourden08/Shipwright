@@ -443,7 +443,7 @@ void PollCommand() {
         }
     } else if (name == "capture") {
         HandleCapture(command);
-    } else if (!HandleAction(name)) {
+    } else if (!HandleAction(name, command)) {
         SPDLOG_WARN("[Archipelia] autotest: unknown command \"{}\"", name);
     }
     std::filesystem::remove(sConfig.commandPath, ec);

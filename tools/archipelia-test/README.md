@@ -13,6 +13,23 @@ node tools/archipelia-test/e2e.mjs --mode lobby|server --build X:/archipelia-soh
 
 Exit code 0 is PASS, 1 is FAIL. Nothing appears on the user's screen and no process is left running.
 
+## Joining an external lobby (`join.mjs`, `cmd.mjs`)
+
+For a lobby hosted by someone else (for example a multiworld on a VM) whose host consents and starts the session itself:
+
+```text
+node tools/archipelia-test/join.mjs --address <host:port> --code <code> --slot <name> --build <dir> --work <dir>
+     [--preset "..."] [--import-yaml <file>] [--timeout 14400]
+node tools/archipelia-test/cmd.mjs <work> check "<AP location name>" | quit | say "<text>"
+```
+
+`join.mjs` prepares the run folder like e2e, writes the lobby-mode config (no host, no second game, no extras), launches SoH
+hidden, prints each stage change from `result.json` (also in `<work>/join.log`) and stays up until SoH exits, `quit`, or the
+timeout (also written as `timeoutSeconds` in the config, so SoH itself never ends the session earlier); then it kills the process
+tree and closes the desktop. `cmd.mjs` reads `commandPath` from `<work>/autotest-config.json`, waits for a pending command to be
+consumed, writes the new one atomically and waits (at most 60 s) for the effect: a `check` prints one line once the name is in
+`checksCollected` or `actionError` names it. Wrap `--address` as SoH expects (self-signed wss is trusted on first use).
+
 ## What it does
 
 1. **Run folder** (`<work>/run`): copies the build output (`soh.exe`, `archipelia/`, `networking/`, `assets/`, everything but
@@ -136,6 +153,6 @@ Admin messages used (all `{type, seq, ...}` on `/archipelia/admin`): `admin.hell
 
 ## Modules
 
-`e2e.mjs` (flow and report), `lobby-host.mjs` (server and admin client), `room-host.mjs` (MultiServer), `game.mjs` (launch and result
+`e2e.mjs` (flow and report), `join.mjs` / `cmd.mjs` (external lobby session and its commands), `lobby-host.mjs` (server and admin client), `room-host.mjs` (MultiServer), `game.mjs` (launch and result
 polling, commands), `second-game.mjs` (second player), `tracker.mjs` (Archipelago tracker client), `steps.mjs` (extras), `proofs.mjs` (the two proofs),
 `run-folder.mjs`, `proc.mjs` (children, ports, cleanup), `hidden-desktop.ps1` (the launcher; prints `PID n`, `EXIT code`).
