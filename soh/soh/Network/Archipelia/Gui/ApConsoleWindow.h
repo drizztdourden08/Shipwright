@@ -27,6 +27,7 @@ class ApConsoleWindow final : public Ship::GuiWindow {
 
     uint64_t mLastSerial = 0;
     bool mStickToBottom = true;
+    int mFollowFrames = 3;
     bool mFocusInput = false;
     char mInput[512] = {};
 };
