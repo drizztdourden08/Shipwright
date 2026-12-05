@@ -170,6 +170,13 @@ void ApConsoleWindow::DrawLines() {
         ImGui::SetScrollHereY(1.0f);
     }
     mLastSerial = serial;
+    // Content height settles over the first frames after the window appears; keep following, don't judge the scroll yet
+    if (mFollowFrames > 0) {
+        mFollowFrames--;
+        ImGui::SetScrollHereY(1.0f);
+        mStickToBottom = true;
+        return;
+    }
     // Follow the newest line only while the user has not scrolled up
     mStickToBottom = ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 2.0f;
 }
@@ -211,6 +218,9 @@ void ApConsoleWindow::Draw() {
 }
 
 void ApConsoleWindow::DrawElement() {
+    if (ImGui::IsWindowAppearing()) {
+        mFollowFrames = 3; // a hidden capture shows and hides the window; it must open on the newest lines
+    }
     const float footer = ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y;
     if (ImGui::BeginChild("##ApConsoleLines", ImVec2(0, -footer), true)) {
         DrawLines();
