@@ -48,6 +48,7 @@ graphs/
 
 # Assets
 *.png
+!release-assets/archipelia-thumbnail.png
 *.jpg
 *.mdli
 *.anmi
